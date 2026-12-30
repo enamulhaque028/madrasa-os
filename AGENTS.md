@@ -66,6 +66,7 @@ Task by task: `docs/TASKS.md`. Things to know:
     and saving were confirmed there on 2026-12-30. It runs on the developer's account and is for **development and client demos**
     until delivery, when the owner gives the real account (`docs/TASKS.md`, D1). Add invented data there as needed. Publish `firestore.rules` there by hand whenever
     it changes (last published 2026-12-30, with students).
+  - Online since 2026-12-31: https://enamulhaque028.github.io/madrasa-os/. **Every push to `main` publishes the site.**
   - Dashboard and Collect fees show **invented figures in the demo only**
     (`src/features/preview/sample.ts`). Replace each as its phase is built, then delete that folder.
   - With real sign-in, unbuilt pages show "not built yet".

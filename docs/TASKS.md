@@ -1,12 +1,12 @@
 # Task list
 
-Last updated: 2026-12-30. Scope and reasons are in [PLAN.md](PLAN.md).
+Last updated: 2026-12-31. Scope and reasons are in [PLAN.md](PLAN.md).
 
 ✅ Done and tested · 🔄 In progress · ⏳ Waiting for the owner · ⬜ Not started
 
 | Phase | Status | Done |
 |---|---|---|
-| 1. Foundation | 🔄 Working with the live database; publishing waits for the owner | 14 of 15 |
+| 1. Foundation | ✅ Online, with the live database | 15 of 15 |
 | 2. Students and ID cards | 🔄 Student records and Excel built; promotion and ID cards next | 5 of 9 |
 | 3. Fees | ⬜ | 0 of 9 |
 | 4. Donations, income and expenses | ⬜ | 0 of 8 |
@@ -43,7 +43,7 @@ the finished product. **Agents: when the product is ready to deliver, remind the
 | 1.11 | Push to GitHub | ✅ |
 | 1.12 | Create the Firebase project and first admin | ✅ |
 | 1.13 | Test real Google sign-in and saving to the live database | ✅ |
-| 1.14 | Publish on GitHub Pages | ⏳ |
+| 1.14 | Publish on GitHub Pages: https://enamulhaque028.github.io/madrasa-os/ | ✅ |
 | 1.15 | Delete and restore for admins (Trash) | ✅ |
 
 ## Phase 2: Students and ID cards

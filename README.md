@@ -3,12 +3,32 @@
 A Bangla-first web app for madrasas: students, ID cards, notices, fees, donations, income and expenses.
 Free to run on GitHub Pages and Firebase's free plan.
 
-**Status:** Phase 1 of 6, the foundation, is built. The demo shows the design with invented data.
+**Open the site: https://enamulhaque028.github.io/madrasa-os/**
+
+Click **নমুনা দেখুন** (View the demo) to try it without an account. Everything in the demo is invented and nothing is
+saved. Signing in with Google is only for approved staff.
+
+## What works now
+
+- **Students:** records, photo, documents, search and filters, in Bangla and English
+- **Excel:** add many students from a sheet, with mistakes shown first; download the list
+- **Settings:** madrasa details, sessions, classes, funds, expense heads, staff and their roles
+- **Safety:** deleted records go to a Trash and can be restored; every change is logged
+- Computer, tablet and phone; light and dark
+
+Next: ID cards, then fees, donations and expenses, notices, and backup. Pages not built yet show a preview in the demo or
+say so. Progress is in the [task list](docs/TASKS.md).
+
+## Run it on your computer
+
+Needs Node.js 22 or newer.
 
 ```bash
 npm install
 npm run dev
 ```
+
+## Documents
 
 - [Plan](docs/PLAN.md) · [Task list](docs/TASKS.md) · [Setup](docs/SETUP.md) · [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md)
 - AI agents: start with [AGENTS.md](AGENTS.md)
