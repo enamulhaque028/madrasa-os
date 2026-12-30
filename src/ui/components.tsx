@@ -78,7 +78,8 @@ export function Loading() {
 }
 
 /** Native dialog: focus trap, Escape and screen-reader behaviour come from the browser. */
-export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+/** `light`: a click outside also closes it. Not for forms, where typed text would be lost. */
+export function Modal({ title, onClose, children, wide, light }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; light?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
   const { t } = useUi()
@@ -88,7 +89,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
     return () => el?.close()
   }, [])
   return (
-    <dialog ref={ref} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose() }}
+    <dialog ref={ref} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose() }} onClick={(e) => { if (light && e.target === e.currentTarget) onClose() }}
       className={`m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] overflow-y-auto rounded-2xl border border-line bg-card p-0 text-ink shadow-2xl backdrop:bg-black/50 ${wide ? 'max-w-2xl' : 'max-w-lg'}`}>
       <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-card py-2 pl-5 pr-2 print:hidden">
         <h2 id={id} className="text-lg font-bold">{title}</h2>

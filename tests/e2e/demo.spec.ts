@@ -371,3 +371,27 @@ test('ID cards print at card size, five students to an A4 page', async ({ page }
   await main.getByRole('checkbox', { name: 'সব' }).uncheck()
   await expect(main.getByRole('button', { name: 'প্রিন্ট বা PDF' })).toBeDisabled()
 })
+
+test('the More tab on a phone opens the other pages', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'computers show the whole menu')
+  const more = page.getByRole('navigation', { name: 'প্রধান মেনু' }).getByRole('button', { name: 'আরও' })
+  const menu = page.getByRole('dialog', { name: 'আরও' })
+  for (const [name, path] of [['আইডি কার্ড', 'id-cards'], ['নোটিশ বোর্ড', 'notices'], ['ব্যয়', 'expenses'], ['রিপোর্ট', 'reports'], ['সেটিংস', 'settings']] as const) {
+    await more.click()
+    await expect(menu).toBeVisible()
+    await menu.getByRole('link', { name }).click()
+    await expect(page).toHaveURL(new RegExp(`#/${path}`))
+    await expect(menu).toBeHidden()
+  }
+  await more.click()
+  await page.waitForTimeout(500) // it used to close again at once
+  await page.screenshot({ path: 'test-results/shots/phone-more.png' })
+  await menu.getByRole('button', { name: 'বন্ধ' }).click()
+  await expect(menu).toBeHidden()
+  await more.click()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+  await more.click()
+  await page.mouse.click(180, 20)
+  await expect(menu).toBeHidden()
+})

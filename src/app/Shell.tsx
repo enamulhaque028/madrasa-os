@@ -41,12 +41,14 @@ export function Shell() {
   const main = useRef<HTMLElement>(null)
   const name = (lang === 'bn' ? profile?.nameBn : profile?.nameEn || profile?.nameBn) || t('app.name')
 
+  // Only when the page changes: `t` is new on every draw, so it must not be listed here.
   useEffect(() => {
     setMore(false)
     window.scrollTo(0, 0)
-    const item = ALL_ITEMS.find((i) => (i.path === '/' ? pathname === '/' : pathname.startsWith(i.path)))
-    document.title = item ? `${t(item.label)} · ${name}` : name
-  }, [pathname, name, t])
+  }, [pathname])
+  const item = ALL_ITEMS.find((i) => (i.path === '/' ? pathname === '/' : pathname.startsWith(i.path)))
+  const title = item ? `${t(item.label)} · ${name}` : name
+  useEffect(() => { document.title = title }, [title])
 
   return (
     <div className="min-h-dvh lg:pl-64">
@@ -91,7 +93,7 @@ export function Shell() {
         <button type="button" onClick={() => setMore(true)} aria-haspopup="dialog" className={`flex min-h-[60px] flex-col items-center justify-center gap-0.5 text-[12px] font-semibold ${PHONE_TABS.some((p) => pathname === p || (p !== '/' && pathname.startsWith(`${p}/`))) ? 'text-soft' : 'text-brand'}`}><Menu size={21} aria-hidden />{t('nav.more')}</button>
       </nav>
       {more && (
-        <Modal title={t('nav.more')} onClose={() => setMore(false)}>
+        <Modal title={t('nav.more')} light onClose={() => setMore(false)}>
           <nav aria-label={t('nav.more')} className="space-y-1">{ALL_ITEMS.filter((i) => !PHONE_TABS.includes(i.path)).map((i) => <Item key={i.path} item={i} onClick={() => setMore(false)} />)}</nav>
           <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-4">
             <div className="min-w-0"><p className="truncate font-semibold">{member.name}</p><p className="text-sm text-soft">{t(`role.${member.role}`)}</p></div>
