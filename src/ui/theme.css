@@ -1,0 +1,53 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --page: 244 247 244; --card: 255 255 255; --sunk: 236 241 237; --line: 216 226 219;
+  --ink: 20 38 31; --soft: 84 104 95;
+  --brand: 13 107 78; --brand-ink: 255 255 255; --brand-tint: 222 240 231;
+  --rail: 10 61 46; --rail-ink: 214 232 223;
+  --gold: 201 150 47; --gold-tint: 251 241 219; --gold-ink: 122 80 8;
+  --bad: 180 45 40; --bad-tint: 252 231 229;
+  --series-income: 18 135 95; --series-expense: 196 127 22;
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+  --page: 12 22 18; --card: 20 33 29; --sunk: 28 43 38; --line: 44 63 56;
+  --ink: 230 240 235; --soft: 158 180 170;
+  --brand: 74 190 145; --brand-ink: 6 32 23; --brand-tint: 24 60 47;
+  --rail: 8 34 26; --rail-ink: 196 218 208;
+  --gold: 222 176 80; --gold-tint: 58 45 18; --gold-ink: 240 205 130;
+  --bad: 245 130 122; --bad-tint: 66 28 26;
+  --series-income: 42 157 116; --series-expense: 201 138 43;
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body { @apply bg-page font-sans text-[15px] leading-relaxed text-ink antialiased; }
+  :focus-visible { outline: 2px solid rgb(var(--brand)); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after { animation: none !important; transition: none !important; }
+  }
+}
+@layer components {
+  .card { @apply rounded-2xl border border-line bg-card shadow-card; }
+  .input { @apply block w-full min-h-[44px] rounded-xl border border-line bg-card px-3 py-2 text-ink placeholder:text-soft/70 disabled:opacity-60 aria-[invalid=true]:border-bad; }
+  .btn { @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-main { @apply btn bg-brand text-brand-ink hover:bg-brand/90; }
+  .btn-quiet { @apply btn border border-line bg-card text-ink hover:bg-sunk; }
+  .btn-icon { @apply inline-flex h-11 w-11 items-center justify-center rounded-xl text-soft hover:bg-sunk hover:text-ink; }
+  .th { @apply whitespace-nowrap px-4 py-3 text-left text-sm font-semibold text-soft; }
+  .td { @apply px-4 py-3 align-middle; }
+}
+
+/* Printing from a dialog: only the marked document reaches the paper. */
+@media print {
+  @page { size: A4; margin: 12mm; }
+  html, body { background: #fff; }
+  body:has(dialog .print-area) #root > :not(:has(dialog)) { display: none; }
+  body:has(dialog .print-area) * { visibility: hidden; }
+  body:has(dialog .print-area) .print-area, body:has(dialog .print-area) .print-area * { visibility: visible; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  body:has(dialog .print-area) dialog { position: absolute; inset: 0; margin: 0; width: 100%; max-width: none; max-height: none; border: 0; box-shadow: none; overflow: visible; }
+}

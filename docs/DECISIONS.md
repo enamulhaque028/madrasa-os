@@ -1,0 +1,14 @@
+# Decisions
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-30 | Firestore for live data, Drive for backup (owner approved) | Several staff at once, enforced roles, unique receipt numbers. One Drive file loses changes when two people save. |
+| 2026-12-30 | Expenses by fund included (owner approved) | Fund balances are wrong without them. |
+| 2026-12-30 | Staff listed by Google email | The admin can add someone before their first sign-in. |
+| 2026-12-30 | Admins cannot change their own entry | There is always at least one working admin. |
+| 2026-12-30 | Log entry enforced by the rules | A changed or hacked copy of the app cannot skip it. |
+| 2026-12-30 | No offline writes | The user must know whether something was saved; receipt numbers need the server. |
+| 2026-12-30 | `#/` addresses and a relative base path | GitHub Pages has no redirects; the build also works at any other address. |
+| 2026-12-30 | Tailwind CSS 3 | Version 4 needs a newer browser than Chrome 109 (Windows 7). |
+| 2026-12-30 | Own small form component instead of React Hook Form | One component driven by field lists covers these forms; one dependency fewer. |
+| 2026-12-30 | Emulator through `npx firebase-tools@14` | The newest version needs Java 25; this one runs on 17. Outside `package.json` because it adds over 500 packages. |

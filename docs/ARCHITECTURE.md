@@ -1,0 +1,55 @@
+# Architecture
+
+```
+src/
+  config/     firebase.ts: public project settings, or null for demo only
+  domain/     pure rules: roles, schemas, formats (no React, no Firebase)
+  data/       source.ts (the contract), firebase.ts (live), demo.ts (in memory)
+  app/        App (access, routes), Shell (menus), session (current user, live rows), nav
+  features/   one folder per screen or module; preview/ holds sample figures
+  ui/         theme, shared components, texts
+firestore.rules
+tests/unit    domain          tests/rules  rules + live data layer
+tests/e2e     browser journeys on the production build
+```
+
+## From sign-in to screen
+
+1. `App` starts Firebase (loaded on demand) or offers the demo.
+2. After Google sign-in, `data/firebase.ts` watches `members/{email}`. Active member: open the app.
+   Otherwise: "no access". Removing someone takes effect while their app is open.
+3. Screens call `useRows('funds')` for live rows and `source.save(...)` to write. They cannot tell the live
+   source from the demo.
+4. Signing out clears the offline copy, because office computers are shared.
+
+## Writing data
+
+`save` validates with the Zod schema, then commits two documents together: the record, with
+`auditId`, and `auditLog/{auditId}`. The rules check that the log entry is new, names this record and
+this user, and has the server's time. Offline, `save` fails with a message instead of queueing.
+
+## Data model so far
+
+| Path | Fields | Write |
+|---|---|---|
+| `settings/profile` | names, address, phone, email, year, registration | admin |
+| `sessions/{id}` | name, startsOn, endsOn, active | admin |
+| `classes/{id}` | name, department, order, active | admin |
+| `funds/{id}` | name, restricted, active | admin |
+| `expenseCategories/{id}` | name, active | admin |
+| `members/{email}` | email, name, role, active | admin, not own entry |
+| `auditLog/{id}` | at, by, action, target, summary | with each change; never edited |
+
+Dates are `YYYY-MM-DD` text, so time zones cannot shift them. `todayInDhaka()` gives today.
+Later collections are in `docs/PLAN.md`, section 5. Anything without a rule is refused.
+
+## Adding a module
+
+1. Schema in `domain/schemas.ts` (add to `Collections` and `SCHEMAS`).
+2. Rules in `firestore.rules`, with tests for who may and who may not.
+3. Demo rows in `data/demo.ts`.
+4. Screen in `features/`, route in `App.tsx`, texts in `ui/i18n.ts`; remove `phase` in `app/nav.ts`.
+5. Browser journey in `tests/e2e`. Update the docs and the status in `AGENTS.md`.
+
+Firestore charges per document read (50,000 a day free). Do not watch a large collection from the
+dashboard; keep totals in summary records.

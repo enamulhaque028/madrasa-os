@@ -1,0 +1,115 @@
+rules_version = '2';
+
+// Security for all data. Anything not listed here is refused.
+// Roles mirror src/domain/roles.ts. Test with: npm run test:rules
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    // ---- who is asking ----
+    function email() { return request.auth.token.email.lower(); }
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function memberPath() { return /databases/$(db)/documents/members/$(email()); }
+    function me() { return get(memberPath()).data; }
+    function isMember() { return signedIn() && exists(memberPath()) && me().active == true; }
+    function isAdmin() { return isMember() && me().role == 'admin'; }
+
+    // ---- value checks ----
+    function text(v, max) { return v is string && v.size() <= max; }
+    function filled(v, max) { return text(v, max) && v.size() > 0; }
+    function isoDate(v) { return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
+    function onlyFields(names) {
+      return request.resource.data.keys().hasOnly(names) && request.resource.data.keys().hasAll(names);
+    }
+
+    // Every change must arrive together with its own new activity-log entry naming this record.
+    function logged(coll, id) {
+      let logPath = /databases/$(db)/documents/auditLog/$(request.resource.data.auditId);
+      return !exists(logPath)
+        && getAfter(logPath).data.target == coll + '/' + id
+        && getAfter(logPath).data.by == email();
+    }
+
+    match /auditLog/{id} {
+      allow read: if isAdmin();
+      allow create: if isMember() && me().role != 'viewer'
+        && onlyFields(['at', 'by', 'action', 'target', 'summary'])
+        && request.resource.data.at == request.time
+        && request.resource.data.by == email()
+        && request.resource.data.action in ['create', 'update']
+        && filled(request.resource.data.target, 200)
+        && text(request.resource.data.summary, 200);
+      // No update or delete: history cannot be rewritten.
+    }
+
+    match /members/{id} {
+      // Anyone signed in may look up their own entry; that is how the app checks access.
+      allow get: if signedIn() && id == email();
+      allow read: if isAdmin();
+      // Admins cannot change their own entry, so there is always at least one admin left.
+      allow create, update: if isAdmin() && id != email()
+        && onlyFields(['email', 'name', 'role', 'active', 'auditId'])
+        && request.resource.data.email == id && id == id.lower()
+        && id.matches('^[^@/ ]+@[^@/ ]+[.][^@/ ]+$')
+        && filled(request.resource.data.name, 80)
+        && request.resource.data.role in ['admin', 'accountant', 'office', 'viewer']
+        && request.resource.data.active is bool
+        && logged('members', id);
+    }
+
+    match /settings/{id} {
+      allow read: if isMember();
+      allow create, update: if isAdmin() && id == 'profile'
+        && onlyFields(['nameBn', 'nameEn', 'addressBn', 'phone', 'email', 'established', 'registrationNo', 'auditId'])
+        && filled(request.resource.data.nameBn, 120)
+        && text(request.resource.data.nameEn, 120)
+        && text(request.resource.data.addressBn, 240)
+        && text(request.resource.data.phone, 40)
+        && text(request.resource.data.email, 200)
+        && text(request.resource.data.established, 20)
+        && text(request.resource.data.registrationNo, 60)
+        && logged('settings', id);
+    }
+
+    match /sessions/{id} {
+      allow read: if isMember();
+      allow create, update: if isAdmin()
+        && onlyFields(['name', 'startsOn', 'endsOn', 'active', 'auditId'])
+        && filled(request.resource.data.name, 60)
+        && isoDate(request.resource.data.startsOn) && isoDate(request.resource.data.endsOn)
+        && request.resource.data.endsOn > request.resource.data.startsOn
+        && request.resource.data.active is bool
+        && logged('sessions', id);
+    }
+
+    match /classes/{id} {
+      allow read: if isMember();
+      allow create, update: if isAdmin()
+        && onlyFields(['name', 'department', 'order', 'active', 'auditId'])
+        && filled(request.resource.data.name, 60)
+        && filled(request.resource.data.department, 60)
+        && request.resource.data.order is int
+        && request.resource.data.order >= 0 && request.resource.data.order <= 999
+        && request.resource.data.active is bool
+        && logged('classes', id);
+    }
+
+    match /funds/{id} {
+      allow read: if isMember();
+      allow create, update: if isAdmin()
+        && onlyFields(['name', 'restricted', 'active', 'auditId'])
+        && filled(request.resource.data.name, 60)
+        && request.resource.data.restricted is bool
+        && request.resource.data.active is bool
+        && logged('funds', id);
+    }
+
+    match /expenseCategories/{id} {
+      allow read: if isMember();
+      allow create, update: if isAdmin()
+        && onlyFields(['name', 'active', 'auditId'])
+        && filled(request.resource.data.name, 60)
+        && request.resource.data.active is bool
+        && logged('expenseCategories', id);
+    }
+  }
+}

@@ -1,0 +1,67 @@
+# AGENTS.md: context for AI coding agents
+
+Read this before changing anything. `CLAUDE.md` imports it. Keep it short and true: update it in the
+same change whenever a rule, command or status changes.
+
+## What this is
+
+A web app for running a Bangladeshi madrasa: students, ID cards, notices, fees, donations, income and
+expenses. Bangla first, with English. Static site on GitHub Pages; live data in Cloud Firestore (free
+Spark plan); backups to Google Drive (Phase 6). Repository: `enamulhaque028/madrasa-os`.
+
+| File | Read it for |
+|---|---|
+| `docs/PLAN.md` | Approved scope, phases, data-integrity rules |
+| `docs/TASKS.md` | Every task and its status; the owner follows progress here |
+| `docs/ARCHITECTURE.md` | Structure, data model, how to add a module |
+| `docs/DECISIONS.md` | Why things are the way they are |
+| `docs/SETUP.md` | Firebase project and publishing |
+
+## Commands
+
+```bash
+npm install
+npm run dev          # local site; "View the demo" needs no Firebase
+npm run typecheck
+npm test             # domain rules
+npm run test:rules   # firestore.rules and the data layer, in the emulator (Java 17+)
+npm run test:e2e     # builds, then browser journeys in installed Chrome, computer and phone sizes
+```
+
+Run all of them before calling a change done. `test:rules` and `test:e2e` can run side by side.
+Do not run two `npm install` commands at once: one drops the other's `package.json` change.
+
+## Rules that must not be broken
+
+1. **Git:** ask the owner before every commit and every push. The only author is `enamulhaque028`. No
+   co-author lines and no AI attribution anywhere.
+2. **The repository is meant to be public.** Never add real names, student data, service-account keys or
+   secrets. The Firebase web config is public by design; `firestore.rules` is the protection.
+3. **No billing.** Only Spark-plan features: no Cloud Storage, Functions or scheduled backups.
+4. **Permissions live in two places:** `firestore.rules` (enforced) and `src/domain/roles.ts` (what the
+   screen shows). Change both together, with a rules test.
+5. **Nothing is deleted.** Set-up records are switched off (`active: false`). Money records (Phase 3 on)
+   are cancelled with a reason, never edited.
+6. **Every write goes through `DataSource.save`**, which adds the activity-log entry in the same commit.
+   The rules refuse a write without one.
+7. **Money is whole taka integers.** Use `taka()`, `groupBd()` and `parseTaka()` from `src/domain/format.ts`.
+8. **Only `src/data/` imports Firebase.** `src/domain/` imports neither React nor Firebase.
+9. **Every visible text is in `src/ui/i18n.ts`**, in both languages. TypeScript refuses a missing one.
+10. **Browsers:** Chrome 109 and up (Windows 7). Tailwind stays on version 3 for this reason.
+11. **Colours** come from the variables in `src/ui/theme.css`. The two chart colours were checked for
+    colour-blind readers; re-check them if they change.
+12. **Keep `docs/TASKS.md` current** (owner's request). Mark a task 🔄 when you start it and ✅ only when it
+    is built and tested. Update the phase counts and the date in the same change.
+13. **At delivery, remind the owner** of every open item under "Before delivery" in `docs/TASKS.md`. Until then,
+    use realistic invented data, never real people's.
+
+## Status
+
+Task by task: `docs/TASKS.md`. Things to know:
+
+- **Phase 1 (foundation): built** 2026-12-30. Sign-in, roles, rules, settings, app frame, demo.
+  - Google sign-in is **not yet tested against a real Firebase project**: `src/config/firebase.ts` is `null`.
+  - Dashboard, Students and Collect fees show **invented figures in the demo only**
+    (`src/features/preview/sample.ts`). Replace each as its phase is built, then delete that folder.
+  - With real sign-in, unbuilt pages show "not built yet".
+- **Next: Phase 2**, students and ID cards.

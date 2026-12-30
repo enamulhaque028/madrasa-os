@@ -1,0 +1,80 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { firebaseConfig } from '@/config/firebase'
+import { DEMO_EMAIL, createDemoSource } from '@/data/demo'
+import type { AuthState } from '@/data/source'
+import type { Lang } from '@/domain/format'
+import { ConnectionError, Gate, NotMember, SignIn } from '@/features/auth/SignIn'
+import { Dashboard } from '@/features/dashboard/Dashboard'
+import { FeesPreview } from '@/features/fees/FeesPreview'
+import { Settings } from '@/features/settings/Settings'
+import { ComingSoon } from '@/features/soon/ComingSoon'
+import { StudentsPreview } from '@/features/students/StudentsPreview'
+import { Loading, ToastHost } from '@/ui/components'
+import { UiContext } from '@/ui/i18n'
+import { ALL_ITEMS } from './nav'
+import { SessionContext, type Ready } from './session'
+import { Shell } from './Shell'
+
+const PREVIEWS: Record<string, () => React.JSX.Element> = { '/students': StudentsPreview, '/fees': FeesPreview }
+
+/** Small device preferences only. Madrasa data is never kept in localStorage. */
+function usePref<T extends string>(key: string, start: () => T, allowed: readonly T[]) {
+  const [value, set] = useState<T>(() => { try { const v = localStorage.getItem(key) as T; return allowed.includes(v) ? v : start() } catch { return start() } })
+  const save = useCallback((v: T) => { set(v); try { localStorage.setItem(key, v) } catch { /* private mode: keep for this visit */ } }, [key])
+  return [value, save] as const
+}
+
+export function App() {
+  const [lang, setLang] = usePref<Lang>('mos.lang', () => 'bn', ['bn', 'en'])
+  const [theme, setTheme] = usePref('mos.theme', () => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'), ['light', 'dark'] as const)
+  useEffect(() => { document.documentElement.lang = lang; document.documentElement.dataset.theme = theme }, [lang, theme])
+  const ui = useMemo(() => ({ lang, setLang, theme, setTheme }), [lang, setLang, theme, setTheme])
+  return <UiContext.Provider value={ui}><ToastHost><Access /></ToastHost></UiContext.Provider>
+}
+
+function Access() {
+  const [state, setState] = useState<AuthState>({ status: firebaseConfig ? 'loading' : 'signedOut' })
+  const [demo, setDemo] = useState<Ready | null>(null)
+  const firebase = useRef<ReturnType<typeof import('@/data/firebase').startFirebase> | null>(null)
+
+  useEffect(() => {
+    if (!firebaseConfig || firebase.current) return
+    const config = firebaseConfig
+    import('@/data/firebase').then(
+      (m) => { firebase.current ??= m.startFirebase(config, setState) },
+      () => setState({ status: 'error', account: null, message: 'load' }),
+    )
+  }, [])
+
+  const signOut = useCallback(() => void firebase.current?.signOut(), [])
+  const openDemo = () => {
+    const account = { email: DEMO_EMAIL, name: '', photo: null }
+    setDemo({ status: 'ready', account, member: { id: DEMO_EMAIL, email: DEMO_EMAIL, name: 'নমুনা অ্যাডমিন', role: 'admin', active: true }, source: createDemoSource(), signOut: () => setDemo(null) })
+  }
+
+  const session = useMemo(() => demo ?? (state.status === 'ready' ? { ...state, signOut } : null), [demo, state, signOut])
+  if (session) return <SessionContext.Provider value={session}><Screens demo={session.source.demo} /></SessionContext.Provider>
+  if (state.status === 'loading') return <Gate><Loading /></Gate>
+  if (state.status === 'notMember') return <NotMember email={state.account.email} onSignOut={signOut} />
+  if (state.status === 'error') return <ConnectionError />
+  return <SignIn onGoogle={firebaseConfig ? () => firebase.current?.signIn() ?? Promise.reject(new Error('not ready')) : null} onDemo={openDemo} />
+}
+
+function Screens({ demo }: { demo: boolean }) {
+  return (
+    <HashRouter>
+      <Routes>
+        <Route element={<Shell />}>
+          <Route index element={<Dashboard />} />
+          <Route path="settings/:tab?" element={<Settings />} />
+          {ALL_ITEMS.filter((i) => i.phase).map((i) => {
+            const Preview = demo ? PREVIEWS[i.path] : undefined
+            return <Route key={i.path} path={i.path} element={Preview ? <Preview /> : <ComingSoon item={i} />} />
+          })}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    </HashRouter>
+  )
+}
