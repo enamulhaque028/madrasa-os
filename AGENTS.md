@@ -64,7 +64,8 @@ Task by task: `docs/TASKS.md`. Things to know:
 - **Phase 1 (foundation): built** 2026-12-30. Sign-in, roles, rules, settings, app frame, demo.
   - Live Firebase project `madrasa-os` (Mumbai, Spark plan) is connected and its rules are published. Google sign-in
     and saving were confirmed there on 2026-12-30. It holds sample settings and runs on the developer's account for
-    now (`docs/TASKS.md`, D1 and D3). **Delete is not live yet**: publish the new `firestore.rules` there first.
+    now (`docs/TASKS.md`, D1 and D3). Publish `firestore.rules` there by hand whenever
+    it changes (last published 2026-12-30, with the Trash).
   - Dashboard, Students and Collect fees show **invented figures in the demo only**
     (`src/features/preview/sample.ts`). Replace each as its phase is built, then delete that folder.
   - With real sign-in, unbuilt pages show "not built yet".
