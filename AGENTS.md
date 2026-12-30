@@ -60,7 +60,9 @@ Do not run two `npm install` commands at once: one drops the other's `package.js
 Task by task: `docs/TASKS.md`. Things to know:
 
 - **Phase 1 (foundation): built** 2026-12-30. Sign-in, roles, rules, settings, app frame, demo.
-  - Google sign-in is **not yet tested against a real Firebase project**: `src/config/firebase.ts` is `null`.
+  - Live Firebase project `madrasa-os` (Mumbai, Spark plan) is connected and its rules are published. Google sign-in
+    and saving were confirmed there on 2026-12-30. It holds sample settings and runs on the developer's account for
+    now (`docs/TASKS.md`, D1 and D3).
   - Dashboard, Students and Collect fees show **invented figures in the demo only**
     (`src/features/preview/sample.ts`). Replace each as its phase is built, then delete that folder.
   - With real sign-in, unbuilt pages show "not built yet".

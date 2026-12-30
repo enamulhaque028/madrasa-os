@@ -4,6 +4,8 @@
 |---|---|---|
 | 2026-12-30 | Firestore for live data, Drive for backup (owner approved) | Several staff at once, enforced roles, unique receipt numbers. One Drive file loses changes when two people save. |
 | 2026-12-30 | Expenses by fund included (owner approved) | Fund balances are wrong without them. |
+| 2026-12-30 | Database in Mumbai (`asia-south1`) | Nearest: about 47 ms, against 55 ms for Singapore and 271 ms for the US. |
+| 2026-12-30 | Analytics and Gemini off in Firebase | Not needed, and the app will hold children's data. |
 | 2026-12-30 | Staff listed by Google email | The admin can add someone before their first sign-in. |
 | 2026-12-30 | Admins cannot change their own entry | There is always at least one working admin. |
 | 2026-12-30 | Log entry enforced by the rules | A changed or hacked copy of the app cannot skip it. |

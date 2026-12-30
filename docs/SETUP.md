@@ -9,8 +9,8 @@ asks for billing, stop, because this app does not use it. Console wording may di
    Leave it on the **Spark** (free) plan.
 2. **Sign-in.** Authentication → Get started → Sign-in method → **Google** → Enable → Save.
 3. **Allowed site.** Authentication → Settings → Authorized domains → add `enamulhaque028.github.io`.
-4. **Database.** Firestore Database → Create database → Standard edition, default name, a location in Asia
-   (it cannot be changed later) → **production mode**.
+4. **Database.** Firestore Database → Create database → Standard edition, default name, location `asia-south1`
+   (Mumbai, closest to Bangladesh; it cannot be changed later) → **production mode**.
 5. **App settings.** Project settings → Your apps → Web (`</>`) → register, without Firebase Hosting. Copy
    the `firebaseConfig` values into `src/config/firebase.ts` in place of `null`. They are not secret.
 6. **Rules.** Firestore → Rules → replace everything with the contents of `firestore.rules` → Publish.

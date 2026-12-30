@@ -6,7 +6,7 @@ Last updated: 2026-12-30. Scope and reasons are in [PLAN.md](PLAN.md).
 
 | Phase | Status | Done |
 |---|---|---|
-| 1. Foundation | 🔄 Built; connecting Firebase | 11 of 14 |
+| 1. Foundation | 🔄 Working with the live database; publishing waits for the owner | 13 of 14 |
 | 2. Students and ID cards | ⬜ | 0 of 9 |
 | 3. Fees | ⬜ | 0 of 9 |
 | 4. Donations, income and expenses | ⬜ | 0 of 7 |
@@ -41,8 +41,8 @@ the finished product. **Agents: when the product is ready to deliver, remind the
 | 1.9 | Project documents | ✅ |
 | 1.10 | First commit | ✅ |
 | 1.11 | Push to GitHub | ✅ |
-| 1.12 | Create the Firebase project and first admin | 🔄 |
-| 1.13 | Test real Google sign-in (code is written, not yet tested) | ⏳ |
+| 1.12 | Create the Firebase project and first admin | ✅ |
+| 1.13 | Test real Google sign-in and saving to the live database | ✅ |
 | 1.14 | Publish on GitHub Pages | ⏳ |
 
 ## Phase 2: Students and ID cards
