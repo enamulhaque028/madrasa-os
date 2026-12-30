@@ -27,7 +27,7 @@ person had just recorded.
 
 | Limit | Effect | How the design handles it |
 |---|---|---|
-| Firestore: 1 GiB, 50,000 reads and 20,000 writes a day | Enough for roughly 1,000 students (estimate) | One fee-account record per student per session; fetch only changed records; usage shown in Settings |
+| Firestore: 1 GiB, 50,000 reads and 20,000 writes a day | Enough for roughly 1,000 students (estimate) | One fee-account record per student; fetch only changed records; usage shown in Settings |
 | Going over a daily limit | The database stops until the reset, around midnight Pacific (early afternoon in Bangladesh). With no card on file, there is no bill | Clear message; saved data stays viewable |
 | Firebase file storage needs a paid plan | Not used | Photos (about 40 KB) and scans (about 150 KB) are compressed and stored in the database |
 | Firestore's own backups need billing | Not used | The app writes its own backups to Drive |
@@ -102,18 +102,18 @@ docs/
 |---|---|
 | `students`, `studentPhotos`, `studentFiles` | Profile, with photos and scans kept apart so lists load fast |
 | `sessions`, `classes`, `feePlans` | Set-up |
-| `feeAccounts/{session_student}` | One student's charges, payments applied and balance for one session |
+| `feeAccounts/{student}` | One student's charges, payments applied and balance |
 | `payments`, `donors`, `donations`, `otherIncome` | Money received |
 | `expenses` | Money spent, always from one fund |
 | `notices` | Drafts and published notices |
-| `counters`, `monthlyTotals` | Next receipt numbers and report totals |
+| `counters` | Next student and receipt numbers |
 | `members`, `auditLog`, `settings` | Staff roles, who did what, madrasa details |
 
 Rules:
 
 1. **Money records are never edited or deleted.** A mistake is cancelled with a reason and entered again. Both stay visible. Only an admin can cancel.
    Other records can be deleted by an admin, which moves them to a Trash they can be restored from.
-2. **A payment saves completely or not at all.** Receipt number, payment, student balance, monthly total and log entry go in one transaction.
+2. **A payment saves completely or not at all.** Receipt number, payment, student balance and log entry go in one transaction.
 3. **No double charging.** Each charge has a fixed key, such as `2027-01 monthly`, so running the monthly fees twice adds nothing.
 4. **Old receipts never change.** The name, class and amounts are stored on the receipt.
 5. **Amounts are whole taka**, never decimals.

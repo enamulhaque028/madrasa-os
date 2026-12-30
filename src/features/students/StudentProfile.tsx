@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { IdCard, Pencil, Phone, Trash2, UserRound } from 'lucide-react'
 import { useRows, useSession } from '@/app/session'
+import { StudentFees } from '@/features/fees/StudentFees'
 import { DeleteDialog } from '@/features/settings/Trash'
 import { BackButton, Empty, Loading, Tag } from '@/ui/components'
 import { useUi, type Key } from '@/ui/i18n'
@@ -56,6 +57,7 @@ export function StudentProfile() {
         </div>
       </header>
       <div className="grid items-start gap-5 lg:grid-cols-2">
+        <StudentFees student={s} />
         {section('stu.sec.guardian', <>
           {line('f.fatherName', s.fatherName)}{line('f.motherName', s.motherName)}
           {line('f.mobile', <a href={`tel:${s.phone}`} className="inline-flex items-center gap-1.5 whitespace-nowrap text-brand underline-offset-4 hover:underline"><Phone size={15} aria-hidden />{phone(s.phone)}</a>)}{s.guardianName && line('stu.guardian', s.guardianName)}

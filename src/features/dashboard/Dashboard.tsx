@@ -9,12 +9,12 @@ import { fundBalances, months, receipts, totals } from '@/features/preview/sampl
 import { IncomeChart } from './IncomeChart'
 
 export function Dashboard() {
-  const { source, member } = useSession()
+  const { source, member, can } = useSession()
   const { t, date } = useUi()
   return (
     <>
       <PageHeader title={`${t('dash.hello')}, ${member.name}`} sub={date(todayInDhaka())}>
-        {source.demo && <Link to="/fees" className="btn-main"><BadgeDollarSign size={20} aria-hidden />{t('dash.takeFee')}</Link>}
+        {can('money.write') && <Link to="/fees" className="btn-main"><BadgeDollarSign size={20} aria-hidden />{t('dash.takeFee')}</Link>}
       </PageHeader>
       {source.demo ? <Overview /> : <SetupSteps />}
     </>
@@ -71,7 +71,8 @@ function Overview() {
 
 const STEPS: { name: CollectionName; label: Key; tab: string }[] = [
   { name: 'settings', label: 'set.profile', tab: 'profile' }, { name: 'sessions', label: 'set.sessions', tab: 'sessions' },
-  { name: 'classes', label: 'set.classes', tab: 'classes' }, { name: 'funds', label: 'set.funds', tab: 'funds' },
+  { name: 'classes', label: 'set.classes', tab: 'classes' }, { name: 'feePlans', label: 'set.feePlans', tab: 'feePlans' },
+  { name: 'funds', label: 'set.funds', tab: 'funds' },
   { name: 'expenseCategories', label: 'set.expenseCategories', tab: 'expenseCategories' },
 ]
 function SetupSteps() {

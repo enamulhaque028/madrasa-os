@@ -45,6 +45,17 @@ export function dateText(iso: string, lang: Lang): string {
   return digits(`${Number(m[3])} ${monthName(Number(m[2]), lang)} ${m[1]}`, lang)
 }
 
+/** '2026-12' -> 'ডিসেম্বর ২০২৬' */
+export const monthText = (month: string, lang: Lang): string => digits(`${monthName(Number(month.slice(5)), lang)} ${month.slice(0, 4)}`, lang)
+/** Months in order. Three or more in a row become 'সেপ্টেম্বর – ডিসেম্বর ২০২৬'. */
+export function monthsText(months: string[], lang: Lang): string {
+  const at = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5))
+  const [first, last] = [months[0]!, months.at(-1)!]
+  if (months.length > 2 && at(last) - at(first) === months.length - 1) return `${first.slice(0, 4) === last.slice(0, 4) ? monthName(Number(first.slice(5)), lang) : monthText(first, lang)} – ${monthText(last, lang)}`
+  // The year is written once when it is the same.
+  return months.map((m, i) => (months[i + 1]?.slice(0, 4) === m.slice(0, 4) ? monthName(Number(m.slice(5)), lang) : monthText(m, lang))).join(', ')
+}
+
 /** 01700000010 -> 01700-000010 */
 export const phoneText = (phone: string, lang: Lang): string => digits(phone.replace(/^(\d{5})(\d{6})$/, '$1-$2'), lang)
 

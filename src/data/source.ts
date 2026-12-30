@@ -1,9 +1,10 @@
-import type { AuditEntry, CollectionName, Collections, Member, Student, StudentFile, Trashable, WithId } from '@/domain/schemas'
+import type { AccountChange, Discount } from '@/domain/fees'
+import type { AuditEntry, Charges, CollectionName, Collections, FeeAccount, Member, Payment, Student, StudentFile, Trashable, WithId } from '@/domain/schemas'
 
 export type Unsubscribe = () => void
 
-/** Plain set-up records. Students have their own save, which also gives out the number. */
-export type SetupName = Exclude<CollectionName, 'students'>
+/** Plain set-up records. Students and money have their own methods. */
+export type SetupName = Exclude<CollectionName, 'students' | 'feeAccounts'>
 
 export class ChangedError extends Error {
   readonly code = 'changed'
@@ -11,6 +12,15 @@ export class ChangedError extends Error {
 
 /** Firestore checks at most 20 other records per commit, and each student needs two. */
 export const STUDENTS_AT_ONCE = 8
+
+/** Fee accounts changed in one commit by the monthly run. */
+export const ACCOUNTS_AT_ONCE = 20
+
+export type NewPayment = Pick<Payment, 'studentId' | 'name' | 'className' | 'roll' | 'method' | 'reference' | 'byName'> & {
+  lines: { key: string; amount: number }[]
+  /** Coming months being paid early: they are added to the account if they appear in `lines`. */
+  advance: Charges
+}
 
 /** Everything the screens may ask of the database. No screen imports Firebase directly. */
 export interface DataSource {
@@ -31,6 +41,18 @@ export interface DataSource {
   addStudents(list: Student[]): Promise<string[]>
   /** Changes up to STUDENTS_AT_ONCE students together: all or none. `seen` as in saveStudent. */
   updateStudents(list: { id: string; data: Student; seen?: Date }[]): Promise<void>
+  /** Adds fees to up to ACCOUNTS_AT_ONCE accounts, or lowers or drops unpaid ones (admins only). A charge already there is left alone. */
+  changeCharges(list: AccountChange[], summary: string): Promise<void>
+  /** Admins only. `end` stops a standing discount. */
+  discountFee(studentId: string, change: Discount | { end: string }, summary: string): Promise<void>
+  /** Receipt number, payment, balance and log entry together. ChangedError if those fees are no longer unpaid. */
+  takePayment(payment: NewPayment): Promise<WithId<Payment>>
+  /** Puts the money back as unpaid. The receipt stays, marked cancelled. Admins only. */
+  cancelPayment(id: string, reason: string): Promise<void>
+  /** Receipts of one student, or between two dates, newest first. */
+  watchPayments(which: { studentId: string } | { from: string; to: string }, onData: (rows: WithId<Payment>[]) => void, onError: (e: Error) => void): Unsubscribe
+  /** Every account and receipt, straight from the server, for the balance check. */
+  allFees(): Promise<{ accounts: WithId<FeeAccount>[]; payments: WithId<Payment>[] }>
   studentPhoto(id: string): Promise<string>
   /** Includes files in the Trash. Office and admin only. */
   studentFiles(studentId: string): Promise<WithId<StudentFile>[]>

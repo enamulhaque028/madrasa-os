@@ -77,6 +77,57 @@ export const studentSchema = z.object({
   thumb: z.string().max(9000),
 })
 export type Student = z.infer<typeof studentSchema>
+
+const month = z.string().regex(/^\d{4}-\d{2}$/, 'err.pick')
+const money = z.number('err.amount').int('err.amount').min(0, 'err.amount').max(1_000_000, 'err.amount')
+export const FEE_WHO = ['all', 'residential', 'day', 'new'] as const
+/** One fee of one session, with its amount for each class (missing or 0: that class does not pay it). */
+export const feePlanSchema = z.object({
+  name: required(60),
+  sessionId: z.string().min(1, 'err.pick'),
+  kind: z.enum(['monthly', 'once']),
+  // Monthly: the first month charged. Once: the month it falls due.
+  month,
+  who: z.enum(FEE_WHO),
+  rates: z.record(z.string(), money),
+  active: z.boolean(),
+})
+
+const total = z.number().int().min(0)
+/** `full` is the rate before a standing discount, `off` a later reduction by an admin. Unpaid = amount - off - paid. */
+const chargeSchema = z.object({ name: z.string(), month: z.string(), monthly: z.boolean(), full: total, amount: total, off: total, paid: total,
+  // Its fee was deleted: what was paid stays, and nothing more is due, even if the receipt is cancelled.
+  closed: z.boolean().optional() })
+/** All fees of one student. The record id is the student number. */
+export const feeAccountSchema = z.object({
+  charges: z.record(z.string(), chargeSchema),
+  // Taken off each coming charge of a fee plan.
+  discounts: z.record(z.string(), z.object({ off: total, reason: z.string() })),
+  charged: total, off: total, paid: total, due: total,
+})
+
+export const PAY_METHODS = ['cash', 'bkash', 'nagad', 'bank'] as const
+const lineSchema = z.object({ key: z.string(), name: z.string(), month: z.string(), monthly: z.boolean(), amount: total })
+/** A receipt. The record id is its number, such as F-26-00012. Name, class and amounts are kept as they were that day. */
+export const paymentSchema = z.object({
+  studentId: z.string(), name: z.string(), className: z.string(), roll: z.number().int(),
+  lines: z.array(lineSchema).min(1),
+  amount: z.number().int().min(1),
+  // Still unpaid right after this payment.
+  dueAfter: total,
+  method: z.enum(PAY_METHODS),
+  reference: text(60),
+  paidOn: isoDate,
+  by: z.string(), byName: z.string(),
+  cancelledOn: z.string().optional(), cancelledBy: z.string().optional(), cancelReason: z.string().optional(),
+})
+export type FeePlan = z.infer<typeof feePlanSchema>
+export type Charge = z.infer<typeof chargeSchema>
+export type Charges = Record<string, Charge>
+export type FeeAccount = z.infer<typeof feeAccountSchema>
+export type PaymentLine = z.infer<typeof lineSchema>
+export type Payment = z.infer<typeof paymentSchema>
+
 /** A scan or PDF as a data: address. */
 export type StudentFile = { studentId: string; name: string; data: string }
 
@@ -90,7 +141,7 @@ export type Member = z.infer<typeof memberSchema>
 export type AuditEntry = {
   at: Date | null
   by: string
-  action: 'create' | 'update' | 'delete' | 'restore'
+  action: 'create' | 'update' | 'delete' | 'restore' | 'cancel'
   target: string
   summary: string
 }
@@ -104,10 +155,12 @@ export type Collections = {
   expenseCategories: Category
   members: Member
   students: Student
+  feePlans: FeePlan
+  feeAccounts: FeeAccount
 }
 export type CollectionName = keyof Collections
 /** Records an admin can move to the Trash and restore. Money records are never on this list: they are cancelled. */
-export type Trashable = Exclude<CollectionName, 'settings'>
+export type Trashable = Exclude<CollectionName, 'settings' | 'feeAccounts'>
 /** `deletedAt` is set while the record is in the Trash. */
 export type WithId<T> = T & { id: string; deletedAt?: Date; updatedAt?: Date }
 
@@ -119,4 +172,6 @@ export const SCHEMAS = {
   expenseCategories: categorySchema,
   members: memberSchema,
   students: studentSchema,
+  feePlans: feePlanSchema,
+  feeAccounts: feeAccountSchema,
 } satisfies Record<CollectionName, z.ZodType>

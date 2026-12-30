@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
 
-const PAGES = ['/', '/students', '/students/new', '/students/excel', '/students/promote', '/students/260001', '/students/260001/edit', '/id-cards', '/notices', '/fees', '/donations', '/expenses', '/reports',
-  ...['profile', 'sessions', 'classes', 'funds', 'expenseCategories', 'members', 'trash', 'audit'].map((t) => `/settings/${t}`)]
+const PAGES = ['/', '/students', '/students/new', '/students/excel', '/students/promote', '/students/260001', '/students/260001/edit', '/id-cards', '/notices', '/fees', '/fees?student=260005', '/fees/dues', '/fees/receipts', '/donations', '/expenses', '/reports',
+  ...['profile', 'sessions', 'classes', 'feePlans', 'funds', 'expenseCategories', 'members', 'trash', 'audit'].map((t) => `/settings/${t}`)]
 const go = (page: Page, path: string) => page.evaluate((p) => { location.hash = p }, path)
 
 let problems: string[]
@@ -11,6 +11,8 @@ test.beforeEach(async ({ page }) => {
   problems = []
   page.on('pageerror', (e) => problems.push(e.message))
   page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()) })
+  // The demo's fees run up to this month.
+  await page.clock.setFixedTime('2026-12-31T06:00:00Z')
   await page.goto('/')
   await page.getByRole('button', { name: 'নমুনা দেখুন' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toContainText('আসসালামু আলাইকুম')
@@ -22,12 +24,14 @@ for (const lang of ['bn', 'en'] as const) {
     if (lang === 'en') await page.getByRole('button', { name: 'English' }).click()
     for (const path of PAGES) {
       await go(page, path)
-      await expect(page).toHaveURL(new RegExp(`#${path}$`))
+      await expect(page).toHaveURL(new RegExp(`#${path.replace('?', '\\?')}$`))
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
       expect(extra, `${path} is wider than the screen`).toBeLessThanOrEqual(0)
+      const out = await page.locator('main :is(input, select, button, a):visible').evaluateAll((l) => l.filter((e) => e.getBoundingClientRect().right > innerWidth - 8 && !e.closest('nav')).length)
+      expect(out, `${path} has controls past the edge`).toBe(0)
       if (lang === 'en') expect(await page.locator('nav').allInnerTexts().then((x) => x.join(''))).not.toMatch(/[ঀ-৿]/)
-      if (['/', '/students', '/students/new', '/students/excel', '/students/promote', '/id-cards', '/students/260001', '/fees', '/settings/members'].includes(path)) await page.screenshot({ path: `test-results/shots/${info.project.name}-${lang}-${path.replace(/\W+/g, '_')}.png`, fullPage: path === '/' || path === '/id-cards' || path.startsWith('/students/') })
+      if (['/', '/students', '/students/new', '/students/excel', '/students/promote', '/id-cards', '/students/260001', '/fees', '/fees?student=260005', '/fees/dues', '/fees/receipts', '/settings/feePlans', '/settings/members'].includes(path)) await page.screenshot({ path: `test-results/shots/${info.project.name}-${lang}-${path.replace(/\W+/g, '_')}.png`, fullPage: path === '/' || path === '/id-cards' || path.startsWith('/students/') })
     }
   })
 }
@@ -218,19 +222,150 @@ test('a class with students cannot be deleted', async ({ page }) => {
   await expect(page.getByRole('dialog').getByRole('button', { name: 'ডিলিট' })).toHaveCount(0)
 })
 
-test('choosing fees updates the total', async ({ page }) => {
-  await go(page, '/fees?student=260005')
-  await expect(page.getByText('মোট', { exact: true }).locator('+ p')).toHaveText('৳১১,০০০')
-  await page.getByText('দ্বিতীয় সাময়িক পরীক্ষার ফি').click()
-  await expect(page.getByText('মোট', { exact: true }).locator('+ p')).toHaveText('৳১০,৫০০')
+const pagesOf = (pdf: Buffer) => pdf.toString('latin1').match(/\/Type\s*\/Page\b(?!s)/g)?.length
+const paper = async (page: Page, info: TestInfo, name: string) => pagesOf(await page.pdf({ path: `test-results/shots/${info.project.name}-${name}.pdf`, preferCSSPageSize: true, printBackground: true }))
+const totalDue = (page: Page) => page.getByRole('main').getByText('মোট', { exact: true }).locator('+ p')
+
+test('a part payment pays the oldest fee, and gives a receipt', async ({ page }, info) => {
+  await go(page, '/fees')
+  await page.getByRole('searchbox').fill('260005')
+  await page.getByRole('main').getByRole('listitem').getByRole('link').click()
+  await expect(totalDue(page)).toHaveText('৳১১,০০০')
+  await page.getByRole('checkbox', { name: /পরীক্ষার ফি/ }).uncheck({ force: true })
+  await expect(totalDue(page)).toHaveText('৳১০,৫০০')
+  await page.getByLabel('কত টাকা দিলেন').fill('২০,০০০')
+  await expect(page.getByText('নির্বাচিত ফির চেয়ে বেশি')).toBeVisible()
+  await page.getByLabel('কত টাকা দিলেন').fill('1000')
+  await page.getByText('বিকাশ', { exact: true }).click()
+  await page.getByLabel('লেনদেন নম্বর').fill('TX123')
+  await page.getByRole('button', { name: '৳১,০০০ জমা নিন' }).click()
+  const receipt = page.getByRole('dialog')
+  await expect(receipt).toContainText('টাকা জমা হয়েছে')
+  await expect(receipt).toContainText('এক হাজার টাকা মাত্র')
+  await expect(receipt).toContainText('বিকাশ (TX123)')
+  await page.evaluate(() => { window.print = () => {} })
+  await page.screenshot({ path: `test-results/shots/${info.project.name}-receipt.png` })
+  await receipt.getByRole('button', { name: 'প্রিন্ট বা PDF' }).click()
+  await expect(page.locator('.half-page article')).toHaveCount(2)
+  await expect(page.locator('.half-page article').first()).toContainText('নমুনা দারুল উলূম মাদ্রাসা')
+  expect(await paper(page, info, 'receipt')).toBe(1)
+  for (const over of await page.locator('.half-page > div').evaluateAll((l) => l.map((e) => e.scrollHeight - e.clientHeight))) expect(over).toBeLessThanOrEqual(1)
+  await receipt.getByRole('button', { name: 'বন্ধ' }).last().click()
+  await expect(totalDue(page)).toHaveText('৳১০,০০০')
 })
 
-test('the receipt prints alone on one page', async ({ page }, info) => {
-  await go(page, '/fees')
-  await page.getByRole('button', { name: 'রসিদ দেখুন' }).click()
-  await expect(page.getByText('নমুনা রসিদ, বৈধ নয়')).toBeVisible()
-  const pdf = await page.pdf({ path: `test-results/shots/${info.project.name}-receipt.pdf`, preferCSSPageSize: true, printBackground: true })
-  expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b(?!s)/g)).toHaveLength(1)
+test('a coming month can be paid early, and a receipt cancelled with a reason', async ({ page }) => {
+  await go(page, '/fees?student=260002')
+  await expect(page.getByText('এই শিক্ষার্থীর কোনো বকেয়া নেই।')).toBeVisible()
+  await page.getByRole('button', { name: 'আগামী মাসের ফিও নিন (জানুয়ারি ২০২৭)' }).click()
+  await expect(page.getByRole('button', { name: /ফেব্রুয়ারি ২০২৭/ })).toBeVisible()
+  await page.getByRole('button', { name: /জমা নিন/ }).click()
+  await expect(page.getByRole('dialog')).toContainText('জানুয়ারি ২০২৭')
+  await page.getByRole('dialog').getByRole('button', { name: 'রসিদ বাতিল' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'রসিদ বাতিল' }).click()
+  await expect(page.getByRole('dialog')).toContainText('এটি পূরণ করুন')
+  await page.getByLabel('কারণ').fill('ভুল মাস')
+  await page.getByRole('dialog').getByRole('button', { name: 'রসিদ বাতিল' }).click()
+  await expect(page.getByText('রসিদ বাতিল হয়েছে')).toBeVisible()
+  await go(page, '/fees/receipts')
+  await page.getByRole('button', { name: 'আজ', exact: true }).click()
+  await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(1)
+  await expect(page.getByRole('main').getByRole('listitem')).toContainText('বাতিল')
+  await expect(page.getByText('মোট আদায়').locator('+ p')).toHaveText('৳০')
+  await page.getByRole('button', { name: 'হিসাব মিলিয়ে দেখুন' }).click()
+  await expect(page.getByRole('dialog')).toContainText('সব হিসাব ঠিক আছে')
+  await page.getByRole('dialog').getByRole('button', { name: 'বন্ধ' }).last().click()
+  await go(page, '/settings/audit')
+  await expect(page.getByRole('main').getByRole('listitem').first()).toContainText('ভুল মাস')
+})
+
+test('an admin gives a standing discount and ends it', async ({ page }) => {
+  await go(page, '/fees?student=260001')
+  const before = await totalDue(page).textContent()
+  await page.getByRole('button', { name: /^ছাড়: মাসিক বেতন, ডিসেম্বর/ }).click()
+  await page.getByLabel('কত টাকা ছাড়').fill('200')
+  await page.getByLabel('কারণ').fill('এতিম')
+  await page.getByText('আগামী সব মাসেও এই ছাড় থাকবে').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'সংরক্ষণ' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(totalDue(page)).not.toHaveText(before!)
+  await expect(page.getByText('৳২০০ ছাড়')).toHaveCount(1)
+  await page.getByRole('button', { name: /আগামী মাসের ফিও নিন/ }).click()
+  await expect(page.getByText('৳২০০ ছাড়')).toHaveCount(2)
+  await go(page, '/students/260001')
+  await expect(page.getByText('প্রতি মাসে ৳২০০ ছাড়')).toBeVisible()
+  await page.getByRole('button', { name: 'ছাড় বন্ধ করুন' }).click()
+  await expect(page.getByText('প্রতি মাসে ৳২০০ ছাড়')).toHaveCount(0)
+})
+
+test('dues print as slips and a list, and go to Excel', async ({ page }, info) => {
+  await go(page, '/fees/dues')
+  await expect(page.getByRole('button', { name: 'স্লিপ প্রিন্ট' })).toBeVisible()
+  const many = await page.getByRole('main').getByRole('listitem').count()
+  expect(many).toBeGreaterThan(4)
+  await page.evaluate(() => { window.print = () => {} })
+  await page.getByRole('button', { name: 'স্লিপ প্রিন্ট' }).click()
+  await expect(page.locator('.slip-page article')).toHaveCount(many)
+  expect(await paper(page, info, 'slips')).toBe(Math.ceil(many / 4))
+  for (const over of await page.locator('.slip-page article').evaluateAll((l) => l.map((e) => e.scrollHeight - e.clientHeight))) expect(over).toBeLessThanOrEqual(1)
+  await page.getByRole('button', { name: 'তালিকা প্রিন্ট' }).click()
+  await expect(page.locator('.print-root')).toContainText('নমুনা দারুল উলূম মাদ্রাসা')
+  expect(await paper(page, info, 'dues-list')).toBe(1)
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'এক্সেল' }).click()])
+  expect(file.suggestedFilename()).toBe('বকেয়া 2026-12-31.xlsx')
+  await go(page, '/fees/receipts')
+  await page.getByRole('button', { name: 'প্রিন্ট', exact: true }).click()
+  await expect(page.locator('.print-root')).toContainText('নমুনা দারুল উলূম মাদ্রাসা')
+  expect(await paper(page, info, 'receipts-list')).toBeGreaterThan(0)
+})
+
+test('a new fee is added to every student by itself, and a corrected rate changes unpaid fees', async ({ page }, info) => {
+  await go(page, '/settings/feePlans')
+  await page.getByRole('button', { name: 'নতুন যোগ' }).click()
+  const box = page.getByRole('dialog')
+  await box.getByLabel('নাম').fill('খেলাধুলা ফি')
+  await box.getByLabel('কখন').selectOption('once')
+  await box.getByLabel('সব শ্রেণিতে একই').fill('১০০')
+  await expect(box.getByText(/জনের নামে মোট/)).toBeVisible()
+  await page.screenshot({ path: `test-results/shots/${info.project.name}-plan.png` })
+  await box.getByRole('button', { name: 'সংরক্ষণ' }).click()
+  await expect(page.getByText(/জনের নতুন ফি যোগ হয়েছে/)).toBeVisible()
+  await go(page, '/fees?student=260002')
+  await expect(totalDue(page)).toHaveText('৳১০০')
+  await go(page, '/settings/feePlans')
+  await page.getByRole('button', { name: 'সম্পাদনা: খেলাধুলা ফি' }).click()
+  await box.getByLabel('সব শ্রেণিতে একই').fill('80')
+  await expect(box.getByText(/ফি নতুন হারে বদলাবে/)).toBeVisible()
+  await box.getByRole('button', { name: 'সংরক্ষণ' }).click()
+  await expect(box).toHaveCount(0)
+  await go(page, '/fees?student=260002')
+  await expect(totalDue(page)).toHaveText('৳৮০')
+
+  // Added by mistake: deleting it also takes away what is unpaid. Restoring brings it back.
+  await go(page, '/settings/feePlans')
+  await page.getByRole('button', { name: 'ডিলিট: খেলাধুলা ফি' }).click()
+  await expect(box).toContainText(/জনের বকেয়া থেকে ৳[০-৯,]+ বাদ যাবে/)
+  await page.screenshot({ path: `test-results/shots/${info.project.name}-plan-delete.png` })
+  await box.getByRole('button', { name: 'ডিলিট' }).click()
+  await expect(box).toHaveCount(0)
+  await go(page, '/fees?student=260002')
+  await expect(page.getByText('এই শিক্ষার্থীর কোনো বকেয়া নেই।')).toBeVisible()
+  await go(page, '/settings/trash')
+  await page.getByRole('button', { name: 'ফেরত আনুন: খেলাধুলা ফি' }).click()
+  await go(page, '/fees?student=260002')
+  await expect(totalDue(page)).toHaveText('৳৮০')
+})
+
+test('a fee that has ended is turned off, and old dues stay', async ({ page }) => {
+  await go(page, '/settings/feePlans')
+  await page.getByRole('button', { name: 'ডিলিট: মাসিক বেতন' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'শুধু বন্ধ করুন' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await go(page, '/fees?student=260005')
+  await expect(totalDue(page)).toHaveText('৳১১,০০০')
+  await page.getByRole('button', { name: /আগামী মাসের ফিও নিন/ }).click()
+  // January brings only the residential fee.
+  await expect(totalDue(page)).toHaveText('৳১৩,৮০০')
 })
 
 test('language and theme choices are remembered', async ({ page }) => {

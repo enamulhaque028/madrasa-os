@@ -1,6 +1,7 @@
 // In-memory data for the demo and for screen development. Every person and amount is invented.
+import { NO_ACCOUNT, changeCharges, chargesToAdd, discount, endDiscount, left, pay, unpaid, unpay } from '@/domain/fees'
 import { todayInDhaka } from '@/domain/format'
-import type { AuditEntry, CollectionName, Collections, Student, StudentFile, WithId } from '@/domain/schemas'
+import type { AuditEntry, CollectionName, Collections, FeeAccount, FeePlan, Payment, Student, StudentFile, WithId } from '@/domain/schemas'
 import { ChangedError, type DataSource } from './source'
 
 type Store = { [C in CollectionName]: WithId<Collections[C]>[] }
@@ -23,6 +24,34 @@ export const DEMO_STUDENTS: WithId<Student>[] = NAMES.map(([nameBn, nameEn], i) 
   classId: `c${(i % 5) + 1}`, sessionId: 's1', roll: Math.floor(i / 5) + 1, residential: i % 3 !== 0, admittedOn: '2026-03-28',
   leftOn: i === 15 ? '2026-11-02' : '', consentOn: i % 5 === 4 ? '' : '2026-03-28', thumb: '',
 }))
+
+const all = (amount: number) => Object.fromEntries(['c1', 'c2', 'c3', 'c4', 'c5'].map((c) => [c, amount]))
+const PLANS: WithId<FeePlan>[] = [
+  { id: 'p1', name: 'মাসিক বেতন', sessionId: 's1', kind: 'monthly', month: '2026-09', who: 'all', rates: { c1: 500, c2: 600, c3: 800, c4: 700, c5: 700 }, active: true },
+  { id: 'p2', name: 'আবাসিক ও খাবার', sessionId: 's1', kind: 'monthly', month: '2026-09', who: 'residential', rates: all(2800), active: true },
+  { id: 'p3', name: 'দ্বিতীয় সাময়িক পরীক্ষার ফি', sessionId: 's1', kind: 'once', month: '2026-11', who: 'all', rates: all(500), active: true },
+  { id: 'p4', name: 'ভর্তি ফি', sessionId: 's1', kind: 'once', month: '2026-09', who: 'new', rates: all(1500), active: true },
+]
+
+/** Four months of fees, with receipts like those of a real office: most have paid, some owe one to three months. */
+function sampleFees(store: Pick<Store, 'students' | 'sessions' | 'feePlans' | 'feeAccounts'>): WithId<Payment>[] {
+  const receipts: Omit<WithId<Payment>, 'id'>[] = []
+  const classes: Record<string, string> = { c1: 'নূরানী', c2: 'নাজেরা', c3: 'হিফজুল কুরআন', c4: 'মিযান', c5: 'নাহবেমীর' }
+  const accounts = new Map<string, FeeAccount>()
+  for (const [turn, month] of ['2026-09', '2026-10', '2026-11', '2026-12'].entries()) {
+    for (const { id, add } of chargesToAdd(store.students, accounts, store.feePlans, store.sessions, month)) accounts.set(id, changeCharges(accounts.get(id) ?? NO_ACCOUNT, { add }))
+    store.students.forEach((s, i) => {
+      const account = accounts.get(s.id)
+      if (!account || turn >= 4 - [2, 0, 1, 0, 3, 0, 1][i % 7]!) return
+      const done = pay(account, unpaid(account).map(([key, c]) => ({ key, amount: left(c) })), {})
+      if (!done) return
+      accounts.set(s.id, done.account)
+      receipts.push({ studentId: s.id, name: s.nameBn, className: classes[s.classId]!, roll: s.roll, lines: done.lines, amount: done.account.paid - account.paid, dueAfter: 0, method: i % 5 === 1 ? 'bkash' : 'cash', reference: i % 5 === 1 ? 'TX7K2M9Q' : '', paidOn: `${month}-${pad(5 + (i % 9), 2)}`, by: 'accounts@example.com', byName: 'নমুনা হিসাবরক্ষক' })
+    })
+  }
+  store.feeAccounts.push(...[...accounts].map(([id, a]) => ({ ...a, id })))
+  return receipts.sort((a, b) => a.paidOn.localeCompare(b.paidOn)).map((r, i) => ({ ...r, id: `F-26-${pad(i + 1, 5)}` }))
+}
 
 const seed = (): Store => ({
   settings: [{
@@ -59,10 +88,19 @@ const seed = (): Store => ({
     { id: 'office@example.com', email: 'office@example.com', name: 'নমুনা অফিস সহকারী', role: 'office', active: true },
   ],
   students: [...DEMO_STUDENTS],
+  feePlans: PLANS,
+  feeAccounts: [],
 })
 
 export function createDemoSource(): DataSource {
   const store = seed()
+  const payments = sampleFees(store)
+  const paymentListeners = new Set<() => void>()
+  const accountOf = (id: string): FeeAccount => store.feeAccounts.find((a) => a.id === id) ?? NO_ACCOUNT
+  const setAccount = (id: string, { charges, discounts, charged, off, paid, due }: FeeAccount) => {
+    store.feeAccounts = [...store.feeAccounts.filter((a) => a.id !== id), { charges, discounts, charged, off, paid, due, id }]
+    tell('feeAccounts')
+  }
   const audit: WithId<AuditEntry>[] = []
   const listeners = new Map<CollectionName, Set<() => void>>()
   const photos = new Map<string, string>()
@@ -123,6 +161,49 @@ export function createDemoSource(): DataSource {
       const ids: string[] = []
       for (const data of list) ids.push(await this.saveStudent(null, data))
       return ids
+    },
+    async changeCharges(list, summary) {
+      for (const c of list) setAccount(c.id, changeCharges(accountOf(c.id), c))
+      log('update', 'feeAccounts', summary)
+    },
+    async discountFee(studentId, change, summary) {
+      const next = 'end' in change ? endDiscount(accountOf(studentId), change.end) : discount(accountOf(studentId), change)
+      if (!next) throw new ChangedError()
+      setAccount(studentId, next)
+      log('update', `feeAccounts/${studentId}`, summary)
+    },
+    async takePayment({ lines, advance, ...details }) {
+      const account = accountOf(details.studentId)
+      const done = pay(account, lines, advance)
+      if (!done) throw new ChangedError()
+      const paidOn = todayInDhaka()
+      const yy = paidOn.slice(2, 4)
+      const id = `F-${yy}-${pad(payments.filter((p) => p.id.startsWith(`F-${yy}`)).length + 1, 5)}`
+      const payment = { ...details, id, lines: done.lines, amount: done.account.paid - account.paid, dueAfter: done.account.due, paidOn, by: DEMO_EMAIL }
+      payments.push(payment)
+      setAccount(details.studentId, done.account)
+      log('create', `payments/${id}`, `${payment.name} (${payment.studentId}), ${payment.amount}`)
+      paymentListeners.forEach((emit) => emit())
+      return payment
+    },
+    async cancelPayment(id, reason) {
+      const at = payments.findIndex((p) => p.id === id)
+      const p = payments[at]
+      if (!p || p.cancelledOn) throw new ChangedError()
+      const today = todayInDhaka()
+      payments[at] = { ...p, cancelledOn: today, cancelledBy: DEMO_EMAIL, cancelReason: reason }
+      setAccount(p.studentId, unpay(accountOf(p.studentId), p.lines, today.slice(0, 7)))
+      log('cancel', `payments/${id}`, `${p.name}, ${p.amount}: ${reason}`)
+      paymentListeners.forEach((emit) => emit())
+    },
+    watchPayments(which, onData) {
+      const emit = () => onData(payments.filter((p) => ('studentId' in which ? p.studentId === which.studentId : p.paidOn >= which.from && p.paidOn <= which.to)).sort((a, b) => b.id.localeCompare(a.id)))
+      paymentListeners.add(emit)
+      emit()
+      return () => void paymentListeners.delete(emit)
+    },
+    async allFees() {
+      return { accounts: store.feeAccounts, payments }
     },
     async studentPhoto(id) {
       return photos.get(id) ?? ''

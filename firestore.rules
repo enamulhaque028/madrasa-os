@@ -15,6 +15,8 @@ service cloud.firestore {
 
     // Office staff and admins look after students.
     function canStudents() { return isMember() && me().role in ['admin', 'office']; }
+    // Accountants and admins look after money.
+    function canMoney() { return isMember() && me().role in ['admin', 'accountant']; }
 
     // ---- value checks ----
     function text(v, max) { return v is string && v.size() <= max; }
@@ -58,7 +60,7 @@ service cloud.firestore {
         && onlyFields(['at', 'by', 'action', 'target', 'summary'])
         && request.resource.data.at == request.time
         && request.resource.data.by == email()
-        && request.resource.data.action in ['create', 'update', 'delete', 'restore']
+        && request.resource.data.action in ['create', 'update', 'delete', 'restore', 'cancel']
         && filled(request.resource.data.target, 200)
         && text(request.resource.data.summary, 200);
       // No update or delete: history cannot be rewritten.
@@ -138,14 +140,103 @@ service cloud.firestore {
         && logged('expenseCategories', id);
     }
 
-    // The last student number given out in a year, as in counters/students-26. It only goes up.
+    // The last number given out in a year, as in counters/students-26 and counters/fees-26. It only goes up.
     match /counters/{id} {
-      allow get: if canStudents();
+      allow get: if (canStudents() && id.matches('^students-[0-9]{2}$')) || (canMoney() && id.matches('^fees-[0-9]{2}$'));
       allow create, update: if canStudents() && id.matches('^students-[0-9]{2}$')
         && onlyFields(['last'])
         && request.resource.data.last is int
         && request.resource.data.last >= 1 && request.resource.data.last <= 9999
         && (resource == null || request.resource.data.last > resource.data.last);
+      // One step at a time, and only together with the receipt that uses the number: no receipt can go missing.
+      allow create, update: if canMoney() && id.matches('^fees-[0-9]{2}$')
+        && onlyFields(['last', 'receipt'])
+        && request.resource.data.last == (resource == null ? 0 : resource.data.last) + 1
+        && request.resource.data.receipt.matches('^F-' + id[5:7] + '-[0-9]{5}$')
+        && int(request.resource.data.receipt[5:10]) == request.resource.data.last
+        && existsAfter(/databases/$(db)/documents/payments/$(request.resource.data.receipt));
+    }
+
+    // ---- fees ----
+    match /feePlans/{id} {
+      allow read: if isMember();
+      allow create, update: if isAdmin()
+        && recordFields(['name', 'sessionId', 'kind', 'month', 'who', 'rates', 'active', 'auditId'])
+        && filled(request.resource.data.name, 60)
+        && filled(request.resource.data.sessionId, 60)
+        && request.resource.data.kind in ['monthly', 'once']
+        && request.resource.data.month.matches('^[0-9]{4}-[0-9]{2}$')
+        // Charges are named after these, so they cannot change later.
+        && (resource == null || (request.resource.data.sessionId == resource.data.sessionId && request.resource.data.kind == resource.data.kind))
+        && request.resource.data.who in ['all', 'residential', 'day', 'new']
+        && request.resource.data.rates is map
+        && request.resource.data.active is bool
+        && logged('feePlans', id);
+    }
+
+    // The new log entry of a money change, by this person, with this action.
+    function moneyLog(action) {
+      let path = /databases/$(db)/documents/auditLog/$(request.resource.data.auditId);
+      return !exists(path) && getAfter(path).data.by == email() && getAfter(path).data.action == action;
+    }
+    function logTarget() { return getAfter(/databases/$(db)/documents/auditLog/$(request.resource.data.auditId)).data.target; }
+
+    // One student's fees. The amount paid can change only together with a receipt for exactly that amount.
+    match /feeAccounts/{id} {
+      allow read: if isMember();
+      allow create, update: if canMoney() && id.matches('^[0-9]{6}$')
+        && onlyFields(['charges', 'discounts', 'charged', 'off', 'paid', 'due', 'updatedAt', 'auditId'])
+        && request.resource.data.charges is map && request.resource.data.discounts is map
+        && request.resource.data.charged is int && request.resource.data.off is int && request.resource.data.paid is int
+        && request.resource.data.off >= 0 && request.resource.data.paid >= 0 && request.resource.data.due >= 0
+        && request.resource.data.due == request.resource.data.charged - request.resource.data.off - request.resource.data.paid
+        && request.resource.data.updatedAt == request.time
+        && (isAdmin() || addsOnly())
+        && (request.resource.data.paid == was('paid') ? moneyLog('update') && logTarget() in ['feeAccounts', 'feeAccounts/' + id] : hasReceipt(id));
+    }
+    function was(field) { return resource == null ? 0 : resource.data[field]; }
+    // Accountants add charges; only an admin lowers one, gives a discount or takes a charge away.
+    function addsOnly() {
+      return request.resource.data.off == was('off')
+        && request.resource.data.charged >= was('charged')
+        && request.resource.data.discounts == (resource == null ? {} : resource.data.discounts)
+        && (resource == null || request.resource.data.charges.keys().hasAll(resource.data.charges.keys()));
+    }
+    function hasReceipt(id) {
+      let receipt = getAfter(/databases/$(db)/documents/payments/$(logTarget().split('/')[1])).data;
+      let change = request.resource.data.paid - was('paid');
+      return receipt.auditId == request.resource.data.auditId && receipt.studentId == id
+        && ('cancelledOn' in receipt ? change == -receipt.amount : change == receipt.amount);
+    }
+
+    // Receipts. Never edited or erased: an admin can only mark one cancelled, once, with a reason.
+    match /payments/{id} {
+      allow read: if isMember();
+      allow create: if canMoney()
+        && onlyFields(['studentId', 'name', 'className', 'roll', 'lines', 'amount', 'dueAfter', 'method', 'reference', 'paidOn', 'by', 'byName', 'at', 'auditId'])
+        && getAfter(/databases/$(db)/documents/counters/$('fees-' + id[2:4])).data.receipt == id
+        && filled(request.resource.data.name, 80) && text(request.resource.data.className, 60) && request.resource.data.roll is int
+        && request.resource.data.lines is list && request.resource.data.lines.size() > 0
+        && request.resource.data.amount is int && request.resource.data.amount > 0
+        && request.resource.data.dueAfter is int
+        && request.resource.data.method in ['cash', 'bkash', 'nagad', 'bank']
+        && text(request.resource.data.reference, 60)
+        && isoDate(request.resource.data.paidOn)
+        && request.resource.data.by == email() && text(request.resource.data.byName, 80)
+        && request.resource.data.at == request.time
+        && moneyLog('create') && logTarget() == 'payments/' + id
+        && withAccount();
+      allow update: if isAdmin()
+        && !('cancelledOn' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cancelledOn', 'cancelledBy', 'cancelReason', 'auditId'])
+        && isoDate(request.resource.data.cancelledOn)
+        && request.resource.data.cancelledBy == email()
+        && filled(request.resource.data.cancelReason, 200)
+        && moneyLog('cancel') && logTarget() == 'payments/' + id
+        && withAccount();
+    }
+    function withAccount() {
+      return getAfter(/databases/$(db)/documents/feeAccounts/$(request.resource.data.studentId)).data.auditId == request.resource.data.auditId;
     }
 
     // The id is the student number: two digits for the year, then four from the counter.

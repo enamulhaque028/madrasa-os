@@ -22,4 +22,10 @@
 | 2026-12-30 | Emulator through `npx firebase-tools@14` | The newest version needs Java 25; this one runs on 17. Outside `package.json` because it adds over 500 packages. |
 | 2026-12-31 | ID card front and back side by side, folded | An ordinary printer is enough; two-sided printing shifts by a few millimetres. |
 | 2026-12-31 | PDF through the browser's Save as PDF | Correct Bangla letters, sharp text, exact size and no extra library. |
+| 2026-12-31 | One fee account per student, not one per session (changes the plan) | Old dues stay visible after moving up a class, and one record gives the whole balance. |
+| 2026-12-31 | No stored monthly totals yet (changes the plan) | Totals are added up from the receipts of the chosen dates, so they cannot disagree with them. Phase 5 may add summaries if the dashboard reads too much. |
+| 2026-12-31 | Receipt numbers go up by exactly one, checked by the database | A missing number would look like a removed receipt. |
+| 2026-12-31 | Only admins give discounts | It lowers what is owed, like cancelling. |
+| 2026-12-31 | Deleting a fee also clears its unpaid dues; turning it off keeps them | Delete is for a fee added by mistake. Money already paid and its receipt always stay. |
+| 2026-12-31 | A receipt prints two copies on one A4 page | One for the guardian, one for the office, on an ordinary printer. |
 | 2026-12-31 | QR code holds only the student number, made with `uqr` | A lost card's code gives nothing away. Small, MIT, no dependencies. |

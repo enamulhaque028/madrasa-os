@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { createPortal, flushSync } from 'react-dom'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Printer } from 'lucide-react'
 import { useRows, useSession } from '@/app/session'
 import { Empty, Loading, PageHeader, Tag } from '@/ui/components'
+import { usePaper } from '@/ui/paper'
 import { useToast } from '@/ui/toast'
 import { useUi } from '@/ui/i18n'
 import { CardBack, CardFront, type CardData } from './Card'
@@ -23,7 +23,7 @@ export function IdCards() {
   const [off, setOff] = useState<Set<string>>(new Set())
   const [shown, setShown] = useState('')
   const [busy, setBusy] = useState(false)
-  const [sheet, setSheet] = useState<CardData[]>([])
+  const [paper, toPaper] = usePaper()
 
   const present = useMemo(() => (students.rows ?? []).filter((s) => !s.leftOn), [students.rows])
   const classes = useMemo(() => (classRows ?? []).filter((c) => present.some((s) => s.classId === c.id)).sort((a, b) => a.order - b.order), [classRows, present])
@@ -44,10 +44,7 @@ export function IdCards() {
     setBusy(true)
     try {
       const cards = await Promise.all(chosen.map(async (s) => card(s, s.thumb ? (await source.studentPhoto(s.id)) || s.thumb : '')))
-      flushSync(() => setSheet(cards))
-      await document.fonts.ready
-      await Promise.all([...document.querySelectorAll<HTMLImageElement>('.print-root img')].map((i) => i.decode().catch(() => {})))
-      window.print()
+      await toPaper(<Sheets cards={cards} />)
     } catch {
       toast(t('card.failed'), 'bad')
     } finally {
@@ -84,7 +81,7 @@ export function IdCards() {
           </section>
         )}
       </div>
-      {sheet.length > 0 && createPortal(<Sheets cards={sheet} />, document.body)}
+      {paper}
     </>
   )
 }
@@ -103,9 +100,9 @@ function Preview({ card }: { card: CardData }) {
 
 /** Shown on paper only: five students a page, front and back side by side to fold along the middle. */
 const Sheets = ({ cards }: { cards: CardData[] }) => (
-  <div className="print-root">
+  <>
     {Array.from({ length: Math.ceil(cards.length / PER_PAGE) }, (_, p) => (
       <div key={p} className="card-page">{cards.slice(p * PER_PAGE, (p + 1) * PER_PAGE).map((c) => <div key={c.student.id} className="card-pair"><CardFront {...c} /><CardBack {...c} /></div>)}</div>
     ))}
-  </div>
+  </>
 )

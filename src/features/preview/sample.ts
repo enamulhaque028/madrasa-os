@@ -1,22 +1,5 @@
-// Invented figures for the design previews, shown only in the demo.
-// Phases 3 to 5 replace these with real records.
-import { DEMO_STUDENTS } from '@/data/demo'
-
-export type SampleStudent = { id: string; name: string; classId: string; roll: number; residential: boolean; fees: { label: string; amount: number }[] }
-
-export const students: SampleStudent[] = DEMO_STUDENTS.map((s, i) => {
-  const monthly = s.residential ? 3500 : 1200
-  const dueMonths = [2, 0, 1, 0, 3, 0, 1][i % 7]!
-  return {
-    id: s.id, name: s.nameBn, classId: s.classId, roll: s.roll, residential: s.residential,
-    fees: [
-      ...['অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'].slice(3 - dueMonths).map((m) => ({ label: `মাসিক ফি, ${m}`, amount: monthly })),
-      ...(dueMonths > 1 ? [{ label: 'দ্বিতীয় সাময়িক পরীক্ষার ফি', amount: 500 }] : []),
-    ],
-  }
-})
-export const due = (s: SampleStudent) => s.fees.reduce((sum, f) => sum + f.amount, 0)
-
+// Invented figures for the dashboard preview, shown only in the demo.
+// Phases 4 and 5 replace these with real records.
 export const months = [
   { month: 7, income: 412, expense: 365 }, { month: 8, income: 438, expense: 391 }, { month: 9, income: 401, expense: 418 },
   { month: 10, income: 476, expense: 402 }, { month: 11, income: 455, expense: 429 }, { month: 12, income: 523, expense: 447 },

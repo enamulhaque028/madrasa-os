@@ -52,7 +52,7 @@ export function Trash() {
   const [busy, setBusy] = useState<string | null>(null)
   const lists = {
     sessions: useRows('sessions', 'trash'), classes: useRows('classes', 'trash'), funds: useRows('funds', 'trash'),
-    expenseCategories: useRows('expenseCategories', 'trash'), members: useRows('members', 'trash'), students: useRows('students', 'trash'),
+    expenseCategories: useRows('expenseCategories', 'trash'), members: useRows('members', 'trash'), students: useRows('students', 'trash'), feePlans: useRows('feePlans', 'trash'),
   } satisfies Record<Trashable, unknown>
   const all = Object.values(lists)
   if (all.some((l) => l.error)) return <Empty title={t('err.load')} />

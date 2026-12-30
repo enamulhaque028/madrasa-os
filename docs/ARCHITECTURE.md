@@ -9,7 +9,7 @@ src/
   features/   one folder per screen or module; preview/ holds sample figures
   ui/         theme, shared components, texts
 firestore.rules
-tests/unit    domain          tests/rules  rules + live data layer
+tests/unit    domain, fees          tests/rules  rules + live data layer
 tests/e2e     browser journeys on the production build
 ```
 
@@ -35,7 +35,7 @@ still exists, older records that point to it can still show its name.
 
 **Students.** The id is the student number: two digits for the year, four from a counter read and raised in the same
 transaction. If two people save at once, the rules refuse the slower one with `permission-denied`, which Firebase does not
-retry; `saveStudent` checks whether the counter moved and takes the next number. Receipts need the same treatment. An edit
+retry; `saveStudent` checks whether the counter moved and takes the next number. An edit
 carries the version it was opened with and is refused (`ChangedError`) if someone saved a newer one.
 
 **Excel.** `ui/excel.ts` reads and writes `.xlsx` (zip by `fflate`, loaded only when used); `domain/studentSheet.ts` checks
@@ -51,6 +51,26 @@ none, refused with `ChangedError` like a single edit. Moved students leave the l
 `.print-root` on `body`, outside the app; the print rules in `ui/theme.css` hide everything else and give A4 without margins,
 five students a page, front and back side by side to cut and fold. PDF is the browser's own Save as PDF, which keeps Bangla
 text sharp. The QR code holds only the student number. Print other full pages the same way.
+
+**Fees.** All arithmetic is in `domain/fees.ts`, used by the live source and the demo. A `feePlan` is one fee of one session with
+an amount per class. An account holds charges under fixed names (`2026-12_{plan}`, or `{plan}` for a one-time fee), so adding a
+month twice changes nothing. Unpaid = `amount - off - paid`; `full` is the rate before a standing discount.
+
+- `MonthlyFees` (mounted for admins and accountants) adds what is missing up to this month, 20 students per commit. For an admin it
+  also corrects this month's unpaid charges of a student who changed class or type. Paid charges never change.
+- `takePayment` writes counter, receipt, account and log entry together. The rules accept a change of `paid` only with a new or newly
+  cancelled receipt of exactly that amount, and a counter step only with its receipt. If two people save at once, the slower one is
+  repeated with fresh data; if the fee is already paid, it ends in `ChangedError`.
+- Changing a rate reprices the unpaid charges first and saves the plan last, so an interrupted change can be repeated.
+- Deleting a fee moves its plan to the Trash first, then takes its unpaid charges off (`chargesToDrop`). A partly paid charge is
+  lowered to what was paid and marked `closed`, so cancelling its receipt later does not make it due again. An admin's
+  `MonthlyFees` finishes an interrupted delete. Restoring the plan adds the removed charges back; a `closed` one stays settled.
+  Turning a fee off (`active: false`) only stops new charges.
+- `checkAccounts` recalculates every account from the receipts (Receipts page, admins).
+- A student moved to the next session early gets no more charges from the old one. Move a class up after its last month.
+
+**Printing.** `usePaper` (`ui/paper.tsx`) prints any document alone. Hand it everything it shows: data loaded inside arrives too late.
+`ListPaper` in `features/fees/paper.tsx` prints any list with the madrasa's heading.
 
 **Large collections.** `watchChanges` in `data/firebase.ts` starts from the copy on the computer, downloads only records
 whose `updatedAt` is newer, then compares the server's count with its own and reloads everything if they differ. Use it for
@@ -71,6 +91,10 @@ any collection that grows into the hundreds. Pictures are shrunk in the browser 
 | `studentPhotos/{number}` | data (JPEG, 450 x 600) | with the student |
 | `studentFiles/{id}` | studentId, name, data, `updatedAt` | office, admin; only they can read |
 | `counters/students-{yy}` | last number given | with a new student |
+| `feePlans/{id}` | name, sessionId, kind, month, who, rates by class, active | admin |
+| `feeAccounts/{number}` | charges, discounts, charged, off, paid, due, `updatedAt` | accountant, admin; only admins lower a charge |
+| `payments/F-{yy}-{number}` | student, name, class, lines, amount, dueAfter, method, reference, paidOn, by; cancelled fields | accountant, admin; admin cancels |
+| `counters/fees-{yy}` | last number, its receipt | with a receipt |
 
 All but `settings`, `auditLog` and money records may also carry `deletedAt`: use `recordFields` in the rules, add the
 name to `Trashable`, and add it to `features/settings/Trash.tsx`.

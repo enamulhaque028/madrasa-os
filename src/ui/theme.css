@@ -67,12 +67,14 @@
   .card-pair::after { content: ''; position: absolute; left: 50%; top: -2mm; bottom: -2mm; border-left: .2mm dashed #54685f; clip-path: polygon(0 0, 100% 0, 100% 2mm, 0 2mm, 0 calc(100% - 2mm), 100% calc(100% - 2mm), 100% 100%, 0 100%); }
 }
 
-/* Printing from a dialog: only the marked document reaches the paper. */
+/* Lists use the default page, which has margins; receipts and slips fill the sheet. */
 @media print {
   @page { size: A4; margin: 12mm; }
   html, body { background: #fff; }
-  body:has(dialog .print-area) #root > :not(:has(dialog)) { display: none; }
-  body:has(dialog .print-area) * { visibility: hidden; }
-  body:has(dialog .print-area) .print-area, body:has(dialog .print-area) .print-area * { visibility: visible; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  body:has(dialog .print-area) dialog { position: absolute; inset: 0; margin: 0; width: 100%; max-width: none; max-height: none; border: 0; box-shadow: none; overflow: visible; }
+  .print-root * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .half-page { page: cards; width: 210mm; height: 296.5mm; display: grid; grid-template-rows: 1fr 1fr; overflow: hidden; background: linear-gradient(90deg, #7b8a83 50%, transparent 0) 0 50% / 3mm .2mm repeat-x; }
+  .half-page > div { padding: 9mm 12mm; min-height: 0; }
+  .slip-page { page: cards; width: 210mm; height: 296.5mm; display: grid; grid-template: 1fr 1fr / 1fr 1fr; overflow: hidden; break-after: page;
+    background: linear-gradient(90deg, #7b8a83 50%, transparent 0) 0 50% / 3mm .2mm repeat-x, linear-gradient(#7b8a83 50%, transparent 0) 50% 0 / .2mm 3mm repeat-y; }
+  .slip-page:last-child { break-after: auto; }
 }

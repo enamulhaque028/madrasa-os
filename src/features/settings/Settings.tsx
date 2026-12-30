@@ -8,12 +8,13 @@ import { Empty, Loading, Modal, PageHeader, Tag } from '@/ui/components'
 import { pictureData } from '@/ui/image'
 import { useToast } from '@/ui/toast'
 import { isKey, useUi, type Key } from '@/ui/i18n'
+import { FeePlans } from '@/features/fees/FeePlans'
 import { RecordForm, type FieldSpec } from './RecordForm'
 import { DeleteDialog, Trash } from './Trash'
 
-type ListName = Exclude<Trashable, 'students'>
-type Tab = 'profile' | ListName | 'trash' | 'audit'
-const TABS: Tab[] = ['profile', 'sessions', 'classes', 'funds', 'expenseCategories', 'members', 'trash', 'audit']
+type ListName = Exclude<Trashable, 'students' | 'feePlans'>
+type Tab = 'profile' | 'feePlans' | ListName | 'trash' | 'audit'
+const TABS: Tab[] = ['profile', 'sessions', 'classes', 'feePlans', 'funds', 'expenseCategories', 'members', 'trash', 'audit']
 const ADMIN_TABS: Tab[] = ['members', 'trash', 'audit']
 
 export function Settings() {
@@ -35,7 +36,7 @@ export function Settings() {
         </nav>
         <section className="card min-w-0">
           <div className="border-b border-line p-5"><h2 className="text-lg font-bold">{t(`set.${current}`)}</h2><p className="text-soft">{t(`set.${current}.help`)}</p>{!can('settings.write') && <p className="mt-2"><Tag tone="gold">{t('set.adminOnly')}</Tag></p>}</div>
-          {current === 'profile' ? <ProfileForm /> : current === 'audit' ? <Audit /> : current === 'trash' ? <Trash /> : <ListEditor key={current} name={current} />}
+          {current === 'profile' ? <ProfileForm /> : current === 'audit' ? <Audit /> : current === 'trash' ? <Trash /> : current === 'feePlans' ? <FeePlans /> : <ListEditor key={current} name={current} />}
         </section>
       </div>
     </>
@@ -166,7 +167,7 @@ function ListEditor<C extends ListName>({ name }: { name: C }) {
   )
 }
 
-const AUDIT_TONES = { create: 'brand', update: 'gold', delete: 'bad', restore: 'brand' } as const
+const AUDIT_TONES = { create: 'brand', update: 'gold', delete: 'bad', restore: 'brand', cancel: 'bad' } as const
 function Audit() {
   const { source } = useSession()
   const { t, lang } = useUi()

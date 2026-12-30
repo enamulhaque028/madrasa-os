@@ -13,12 +13,14 @@ saved. Signing in with Google is only for approved staff.
 - **Students:** records, photo, documents, search and filters, in Bangla and English
 - **Excel:** add many students from a sheet, with mistakes shown first; download the list
 - **ID cards:** front and back with photo and QR code; one card or a whole class on A4, printed or saved as PDF
+- **Fees:** rates by class, monthly fees added by themselves, discounts, full, part and advance payments, numbered receipts,
+  payment slips, dues and receipt lists for paper and Excel, cancelling with a reason, balance check
 - **New session:** move a class up together, with new rolls
 - **Settings:** madrasa details, logo, signature, sessions, classes, funds, expense heads, staff and their roles
 - **Safety:** deleted records go to a Trash and can be restored; every change is logged
 - Computer, tablet and phone; light and dark
 
-Next: fees, donations and expenses, notices, and backup. Pages not built yet show a preview in the demo or
+Next: donations and expenses, notices, and backup. Pages not built yet show a preview in the demo or
 say so. Progress is in the [task list](docs/TASKS.md).
 
 ## Run it on your computer

@@ -41,8 +41,8 @@ Do not run two `npm install` commands at once: one drops the other's `package.js
 4. **Permissions live in two places:** `firestore.rules` (enforced) and `src/domain/roles.ts` (what the
    screen shows). Change both together, with a rules test.
 5. **Nothing is erased.** An admin's Delete moves a record to the Trash (`source.setTrashed`, field `deletedAt`) and can
-   be undone. Money records (Phase 3 on) are never deleted or edited: an admin cancels them with a reason.
-6. **Every write goes through a `DataSource` method** (`save`, `saveStudent`, `setTrashed`, ...), which adds the activity-log entry in the same commit.
+   be undone. Money records are never deleted or edited: an admin cancels them with a reason.
+6. **Every write goes through a `DataSource` method** (`save`, `saveStudent`, `takePayment`, ...), which adds the activity-log entry in the same commit.
    The rules refuse a write without one.
 7. **Money is whole taka integers.** Use `taka()`, `groupBd()` and `parseTaka()` from `src/domain/format.ts`.
 8. **Only `src/data/` imports Firebase.** `src/domain/` imports neither React nor Firebase.
@@ -65,11 +65,13 @@ Task by task: `docs/TASKS.md`. Things to know:
   - Live Firebase project `madrasa-os` (Mumbai, Spark plan) is connected and its rules are published. Google sign-in
     and saving were confirmed there on 2026-12-30. It runs on the developer's account and is for **development and client demos**
     until delivery, when the owner gives the real account (`docs/TASKS.md`, D1). Add invented data there as needed. Publish `firestore.rules` there by hand whenever
-    it changes (last published 2026-12-31, with logo and signature).
+    it changes (last published 2026-12-31, with fees).
   - Online since 2026-12-31: https://enamulhaque028.github.io/madrasa-os/. **Every push to `main` publishes the site.**
-  - Dashboard and Collect fees show **invented figures in the demo only**
+  - The dashboard shows **invented figures in the demo only**
     (`src/features/preview/sample.ts`). Replace each as its phase is built, then delete that folder.
   - With real sign-in, unbuilt pages show "not built yet".
 - **Phase 2 (students and ID cards): built** 2026-12-31, waiting for the owner's review: records, photo, documents, Excel, moving a class
   up, ID cards on A4. The database holds 15 invented students, an invented logo and signature, and two sessions.
-- **Next:** Phase 3, fees.
+- **Phase 3 (fees): built** 2026-12-31, waiting for the owner's review: fee rates, automatic monthly fees, discounts, payments, receipts, slips,
+  dues, cancelling, balance check. The fee rates and receipts in the database are invented.
+- **Next:** Phase 4, donations, income and expenses.

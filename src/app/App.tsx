@@ -4,9 +4,11 @@ import { firebaseConfig } from '@/config/firebase'
 import { DEMO_EMAIL, createDemoSource } from '@/data/demo'
 import type { AuthState } from '@/data/source'
 import type { Lang } from '@/domain/format'
+import { can } from '@/domain/roles'
 import { ConnectionError, Gate, NotMember, SignIn } from '@/features/auth/SignIn'
 import { Dashboard } from '@/features/dashboard/Dashboard'
-import { FeesPreview } from '@/features/fees/FeesPreview'
+import { Fees } from '@/features/fees/Fees'
+import { MonthlyFees } from '@/features/fees/MonthlyFees'
 import { Settings } from '@/features/settings/Settings'
 import { ComingSoon } from '@/features/soon/ComingSoon'
 import { StudentEditor } from '@/features/students/StudentEditor'
@@ -20,8 +22,6 @@ import { UiContext } from '@/ui/i18n'
 import { ALL_ITEMS } from './nav'
 import { SessionContext, type Ready } from './session'
 import { Shell } from './Shell'
-
-const PREVIEWS: Record<string, () => React.JSX.Element> = { '/fees': FeesPreview }
 
 /** Small device preferences only. Madrasa data is never kept in localStorage. */
 function usePref<T extends string>(key: string, start: () => T, allowed: readonly T[]) {
@@ -59,17 +59,18 @@ function Access() {
   }
 
   const session = useMemo(() => demo ?? (state.status === 'ready' ? { ...state, signOut } : null), [demo, state, signOut])
-  if (session) return <SessionContext.Provider value={session}><Screens demo={session.source.demo} /></SessionContext.Provider>
+  if (session) return <SessionContext.Provider value={session}><Screens member={session.member} /></SessionContext.Provider>
   if (state.status === 'loading') return <Gate><Loading /></Gate>
   if (state.status === 'notMember') return <NotMember email={state.account.email} onSignOut={signOut} />
   if (state.status === 'error') return <ConnectionError />
   return <SignIn onGoogle={firebaseConfig ? () => firebase.current?.signIn() ?? Promise.reject(new Error('not ready')) : null} onDemo={openDemo} />
 }
 
-function Screens({ demo }: { demo: boolean }) {
+function Screens({ member }: Pick<Ready, 'member'>) {
   return (
     // Without transitions: filters live in the address, and a delayed update loses the first of two quick changes.
     <HashRouter useTransitions={false}>
+      {can(member.role, 'money.write') && <MonthlyFees />}
       <Routes>
         <Route element={<Shell />}>
           <Route index element={<Dashboard />} />
@@ -81,10 +82,8 @@ function Screens({ demo }: { demo: boolean }) {
           <Route path="students/:id" element={<StudentProfile />} />
           <Route path="students/:id/edit" element={<StudentEditor />} />
           <Route path="settings/:tab?" element={<Settings />} />
-          {ALL_ITEMS.filter((i) => i.phase).map((i) => {
-            const Preview = demo ? PREVIEWS[i.path] : undefined
-            return <Route key={i.path} path={i.path} element={Preview ? <Preview /> : <ComingSoon item={i} />} />
-          })}
+          <Route path="fees/*" element={<Fees />} />
+          {ALL_ITEMS.filter((i) => i.phase).map((i) => <Route key={i.path} path={i.path} element={<ComingSoon item={i} />} />)}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

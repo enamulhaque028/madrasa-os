@@ -54,8 +54,8 @@ describe('access', () => {
     await assertSucceeds(getDocs(collection(as('admin'), 'members')))
   })
   it('refuses collections that have no rules yet', async () => {
-    await assertFails(getDocs(collection(as('admin'), 'payments')))
-    await assertFails(setDoc(doc(as('admin'), 'payments', 'p'), { amount: 1 }))
+    await assertFails(getDocs(collection(as('admin'), 'donations')))
+    await assertFails(setDoc(doc(as('admin'), 'donations', 'p'), { amount: 1 }))
   })
 })
 
@@ -237,5 +237,103 @@ describe('activity log', () => {
     await assertFails(deleteDoc(doc(as('admin'), 'auditLog', 'old')))
     await assertFails(getDocs(collection(as('accountant'), 'auditLog')))
     await assertSucceeds(getDocs(collection(as('admin'), 'auditLog')))
+  })
+})
+
+describe('money', () => {
+  const account = (more: object = {}) => ({ charges: { a: { paid: 0 } }, discounts: {}, charged: 500, off: 0, paid: 0, due: 500, updatedAt: serverTimestamp(), ...more })
+  const receipt = (who: string, more: object = {}) => ({ studentId: '260001', name: 'ম', className: 'c', roll: 1, lines: [{}], amount: 500, dueAfter: 0, method: 'cash', reference: '', paidOn: '2026-12-31', by: mail(who), byName: who, at: serverTimestamp(), ...more })
+  type Parts = { counter?: object | null; receipt?: object | null; account?: object | null; id?: string; action?: string }
+  /** A whole payment in one commit; parts can be left out or bent. */
+  const take = (who: string, p: Parts = {}) => {
+    const db = as(who)
+    const b = writeBatch(db)
+    const log = doc(collection(db, 'auditLog'))
+    const id = p.id ?? 'F-26-00001'
+    if (p.counter !== null) b.set(doc(db, 'counters', 'fees-26'), { last: 1, receipt: id, ...p.counter })
+    if (p.receipt !== null) b.set(doc(db, 'payments', id), { ...receipt(who, p.receipt), auditId: log.id })
+    if (p.account !== null) b.set(doc(db, 'feeAccounts', '260001'), { ...account({ paid: 500, due: 0, ...p.account }), auditId: log.id })
+    b.set(log, { at: serverTimestamp(), by: mail(who), action: p.action ?? 'create', target: `payments/${id}`, summary: '' })
+    return b.commit()
+  }
+  const charge = (who: string, data: object, target = 'feeAccounts') => {
+    const db = as(who)
+    const b = writeBatch(db)
+    const log = doc(collection(db, 'auditLog'))
+    b.set(doc(db, 'feeAccounts', '260001'), { ...account(data), auditId: log.id })
+    b.set(log, { at: serverTimestamp(), by: mail(who), action: 'update', target, summary: '' })
+    return b.commit()
+  }
+  const cancel = (who: string, more: object = {}, acc: object = {}) => {
+    const db = as(who)
+    const b = writeBatch(db)
+    const log = doc(collection(db, 'auditLog'))
+    b.update(doc(db, 'payments', 'F-26-00001'), { cancelledOn: '2026-12-31', cancelledBy: mail(who), cancelReason: 'ভুল', auditId: log.id, ...more })
+    b.set(doc(db, 'feeAccounts', '260001'), { ...account(acc), auditId: log.id })
+    b.set(log, { at: serverTimestamp(), by: mail(who), action: 'cancel', target: 'payments/F-26-00001', summary: '' })
+    return b.commit()
+  }
+
+  it('is taken by accountants and admins only, and read by all staff', async () => {
+    for (const r of ['office', 'viewer', 'left', 'stranger']) await assertFails(take(r))
+    await assertSucceeds(take('accountant'))
+    for (const r of ROLES) { await assertSucceeds(getDocs(collection(as(r), 'payments'))); await assertSucceeds(getDocs(collection(as(r), 'feeAccounts'))) }
+    await assertFails(getDocs(collection(as('stranger'), 'payments')))
+  })
+  it('needs number, receipt, balance and log together, all agreeing', async () => {
+    await assertFails(take('accountant', { counter: null }))
+    await assertFails(take('accountant', { receipt: null }))
+    await assertFails(take('accountant', { account: null }))
+    await assertFails(take('accountant', { counter: { last: 2 } }))
+    await assertFails(take('accountant', { id: 'F-26-00002', counter: { last: 2 } }))
+    await assertFails(take('accountant', { account: { paid: 400, due: 100 } }))
+    await assertFails(take('accountant', { account: { due: 100 } }))
+    await assertFails(take('accountant', { receipt: { amount: 400 } }))
+    await assertFails(take('accountant', { receipt: { studentId: '260002' } }))
+    await assertFails(take('accountant', { receipt: { by: mail('admin') } }))
+    await assertFails(take('accountant', { receipt: { amount: -500 } }))
+    await assertFails(take('accountant', { receipt: { extra: 1 } }))
+    await assertFails(take('accountant', { action: 'update' }))
+    await assertSucceeds(take('accountant'))
+    await assertFails(take('accountant'))
+  })
+  it('never changes a balance without a receipt', async () => {
+    await assertSucceeds(charge('accountant', {}))
+    for (const r of ['accountant', 'admin']) await assertFails(charge(r, { paid: 500, due: 0 }))
+    await assertSucceeds(take('accountant'))
+    for (const r of ['accountant', 'admin']) await assertFails(charge(r, {}))
+  })
+  it('lets only an admin lower a charge or give a discount', async () => {
+    await assertFails(charge('office', {}))
+    await assertSucceeds(charge('accountant', {}))
+    for (const less of [{ off: 100, due: 400 }, { charged: 400, due: 400 }, { charges: {} }, { discounts: { p: { off: 1 } } }]) {
+      await assertFails(charge('accountant', less))
+      await assertSucceeds(charge('admin', less, 'feeAccounts/260001'))
+      await assertSucceeds(charge('admin', {}))
+    }
+    await assertFails(charge('admin', { due: 1 }))
+    await assertFails(charge('admin', { off: 600, due: -100 }))
+    await assertSucceeds(charge('accountant', { charges: { a: {}, b: {} }, charged: 900, due: 900 }))
+  })
+  it('is cancelled once, by an admin, with a reason, and never edited or erased', async () => {
+    await assertSucceeds(take('accountant'))
+    await assertFails(cancel('accountant'))
+    await assertFails(cancel('admin', { cancelReason: '' }))
+    await assertFails(cancel('admin', { amount: 1 }))
+    await assertFails(cancel('admin', {}, { paid: 500, due: 0 }))
+    await assertFails(cancel('admin', {}, { paid: 100, due: 400 }))
+    await assertSucceeds(cancel('admin'))
+    await assertFails(cancel('admin'))
+    for (const c of ['payments/F-26-00001', 'feeAccounts/260001', 'counters/fees-26']) await assertFails(deleteDoc(doc(as('admin'), c)))
+    await assertFails(setDoc(doc(as('admin'), 'counters', 'fees-26'), { last: 2, receipt: 'F-26-00001' }))
+    await assertFails(setDoc(doc(as('admin'), 'counters', 'fees-26'), { last: 0, receipt: 'F-26-00000' }))
+  })
+  it('takes fee rates from admins only', async () => {
+    const plan = { name: 'ম', sessionId: 's', kind: 'monthly', month: '2026-12', who: 'all', rates: { c1: 500 }, active: true }
+    await assertSucceeds(save(as('admin'), 'admin', 'feePlans', 'p', plan))
+    await assertFails(save(as('accountant'), 'accountant', 'feePlans', 'p', plan))
+    await assertFails(save(as('admin'), 'admin', 'feePlans', 'p', { ...plan, kind: 'weekly' }))
+    await assertFails(save(as('admin'), 'admin', 'feePlans', 'p', { ...plan, kind: 'once' }))
+    await assertSucceeds(save(as('admin'), 'admin', 'feePlans', 'p', { ...plan, rates: { c1: 600 } }))
   })
 })

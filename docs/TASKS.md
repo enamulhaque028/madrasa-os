@@ -8,7 +8,7 @@ Last updated: 2026-12-31. Scope and reasons are in [PLAN.md](PLAN.md).
 |---|---|---|
 | 1. Foundation | ✅ Online, with the live database | 15 of 15 |
 | 2. Students and ID cards | ⏳ Built and tested; waiting for the owner's review | 8 of 9 |
-| 3. Fees | ⬜ | 0 of 9 |
+| 3. Fees | ⏳ Built and tested; waiting for the owner's review and real fee rates | 8 of 9 |
 | 4. Donations, income and expenses | ⬜ | 0 of 8 |
 | 5. Notices and dashboard | ⬜ | 0 of 4 |
 | 6. Backup and launch | ⬜ | 0 of 8 |
@@ -64,15 +64,15 @@ the finished product. **Agents: when the product is ready to deliver, remind the
 
 | No. | Task | Status |
 |---|---|---|
-| 3.1 | Fee rates by class and session | ⬜ |
-| 3.2 | Discounts and waivers | ⬜ |
-| 3.3 | Automatic monthly fees; exam, admission and other fees | ⬜ |
-| 3.4 | Take payment: full, part or advance | ⬜ |
-| 3.5 | Unique receipt numbers with several staff at once | ⬜ |
-| 3.6 | Payment slip and receipt: print and PDF | ⬜ |
-| 3.7 | Dues list and payment history | ⬜ |
-| 3.8 | Cancel a payment with a reason; balance check tool | ⬜ |
-| 3.9 | Tests, documents and owner review | ⬜ |
+| 3.1 | Fee rates by class and session; delete clears unpaid dues, turn off keeps them | ✅ |
+| 3.2 | Discounts and waivers | ✅ |
+| 3.3 | Automatic monthly fees; exam, admission and other fees | ✅ |
+| 3.4 | Take payment: full, part or advance | ✅ |
+| 3.5 | Unique receipt numbers with several staff at once | ✅ |
+| 3.6 | Payment slip and receipt: print and PDF | ✅ |
+| 3.7 | Dues list and payment history | ✅ |
+| 3.8 | Cancel a payment with a reason; balance check tool | ✅ |
+| 3.9 | Tests and documents (done), owner review | ⏳ |
 
 ## Phase 4: Donations, income and expenses
 
