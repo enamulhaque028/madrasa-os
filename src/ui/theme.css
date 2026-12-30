@@ -36,6 +36,7 @@
   .input { @apply block w-full min-h-[44px] rounded-xl border border-line bg-card px-3 py-2 text-ink placeholder:text-soft/70 disabled:opacity-60 aria-[invalid=true]:border-bad; }
   .btn { @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50; }
   .btn-main { @apply btn bg-brand text-brand-ink hover:bg-brand/90; }
+  .btn-bad { @apply btn bg-bad text-page hover:bg-bad/90; }
   .btn-quiet { @apply btn border border-line bg-card text-ink hover:bg-sunk; }
   .btn-icon { @apply inline-flex h-11 w-11 items-center justify-center rounded-xl text-soft hover:bg-sunk hover:text-ink; }
   .th { @apply whitespace-nowrap px-4 py-3 text-left text-sm font-semibold text-soft; }

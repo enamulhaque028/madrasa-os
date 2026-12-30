@@ -10,7 +10,7 @@ let env: RulesTestEnvironment
 let admin: DataSource
 let viewer: DataSource
 const open = (who: string) => createSource(env.authenticatedContext(who, { email: `${who}@example.com`, email_verified: true }).firestore() as unknown as Firestore, `${who}@example.com`)
-const rows = (s: DataSource) => new Promise<{ id: string; name: string }[]>((ok, no) => { const stop = s.watch('funds', (r) => { ok(r); setTimeout(() => stop()) }, no) })
+const rows = (s: DataSource) => new Promise<{ id: string; name: string; deletedAt?: Date }[]>((ok, no) => { const stop = s.watch('funds', (r) => { ok(r); setTimeout(() => stop()) }, no) })
 
 beforeAll(async () => { env = await initializeTestEnvironment({ projectId: 'demo-madrasa', firestore: { rules: readFileSync('firestore.rules', 'utf8') } }) })
 afterAll(() => env.cleanup())
@@ -38,4 +38,15 @@ it('saves the madrasa details and a staff member under fixed ids', async () => {
 })
 it('reports a refused save', async () => {
   await expect(viewer.save('funds', null, { name: 'x', restricted: false, active: true }, 'x')).rejects.toMatchObject({ code: 'permission-denied' })
+})
+it('moves a record to the Trash and brings it back unchanged', async () => {
+  const data = { name: 'যাকাত', restricted: true, active: true }
+  await admin.save('funds', null, data, data.name)
+  const id = (await rows(admin))[0]!.id
+  await admin.setTrashed('funds', id, true, data.name)
+  expect((await rows(admin))[0]!.deletedAt).toBeInstanceOf(Date)
+  await expect(viewer.setTrashed('funds', id, false, data.name)).rejects.toMatchObject({ code: 'permission-denied' })
+  await admin.setTrashed('funds', id, false, data.name)
+  expect(await rows(admin)).toEqual([{ ...data, id }])
+  expect((await admin.recentAudit(10)).map((l) => l.action)).toEqual(['restore', 'delete', 'create'])
 })

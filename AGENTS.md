@@ -40,9 +40,9 @@ Do not run two `npm install` commands at once: one drops the other's `package.js
 3. **No billing.** Only Spark-plan features: no Cloud Storage, Functions or scheduled backups.
 4. **Permissions live in two places:** `firestore.rules` (enforced) and `src/domain/roles.ts` (what the
    screen shows). Change both together, with a rules test.
-5. **Nothing is deleted.** Set-up records are switched off (`active: false`). Money records (Phase 3 on)
-   are cancelled with a reason, never edited.
-6. **Every write goes through `DataSource.save`**, which adds the activity-log entry in the same commit.
+5. **Nothing is erased.** An admin's Delete moves a record to the Trash (`source.setTrashed`, field `deletedAt`) and can
+   be undone. Money records (Phase 3 on) are never deleted or edited: an admin cancels them with a reason.
+6. **Every write goes through `DataSource.save` or `setTrashed`**, which add the activity-log entry in the same commit.
    The rules refuse a write without one.
 7. **Money is whole taka integers.** Use `taka()`, `groupBd()` and `parseTaka()` from `src/domain/format.ts`.
 8. **Only `src/data/` imports Firebase.** `src/domain/` imports neither React nor Firebase.
@@ -54,6 +54,8 @@ Do not run two `npm install` commands at once: one drops the other's `package.js
     is built and tested. Update the phase counts and the date in the same change.
 13. **At delivery, remind the owner** of every open item under "Before delivery" in `docs/TASKS.md`. Until then,
     use realistic invented data, never real people's.
+14. **Keep it simple and good-looking** (owner's request): screens, PDFs and prints alike. Few steps, few choices, plain
+    words. Look at screenshots and printed pages before calling them done.
 
 ## Status
 
@@ -62,7 +64,7 @@ Task by task: `docs/TASKS.md`. Things to know:
 - **Phase 1 (foundation): built** 2026-12-30. Sign-in, roles, rules, settings, app frame, demo.
   - Live Firebase project `madrasa-os` (Mumbai, Spark plan) is connected and its rules are published. Google sign-in
     and saving were confirmed there on 2026-12-30. It holds sample settings and runs on the developer's account for
-    now (`docs/TASKS.md`, D1 and D3).
+    now (`docs/TASKS.md`, D1 and D3). **Delete is not live yet**: publish the new `firestore.rules` there first.
   - Dashboard, Students and Collect fees show **invented figures in the demo only**
     (`src/features/preview/sample.ts`). Replace each as its phase is built, then delete that folder.
   - With real sign-in, unbuilt pages show "not built yet".

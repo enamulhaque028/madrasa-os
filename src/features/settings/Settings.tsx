@@ -1,18 +1,19 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Navigate, NavLink, useParams } from 'react-router-dom'
-import { Pencil, Plus } from 'lucide-react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { ROLES } from '@/domain/roles'
-import type { AuditEntry, CollectionName, Collections, Profile, WithId } from '@/domain/schemas'
+import type { AuditEntry, Collections, Profile, Trashable, WithId } from '@/domain/schemas'
 import { useRows, useSession } from '@/app/session'
 import { Empty, Loading, Modal, PageHeader, Tag } from '@/ui/components'
 import { useToast } from '@/ui/toast'
 import { isKey, useUi, type Key } from '@/ui/i18n'
 import { RecordForm, type FieldSpec } from './RecordForm'
+import { DeleteDialog, Trash } from './Trash'
 
-type ListName = Exclude<CollectionName, 'settings'>
-type Tab = 'profile' | ListName | 'audit'
-const TABS: Tab[] = ['profile', 'sessions', 'classes', 'funds', 'expenseCategories', 'members', 'audit']
-const ADMIN_TABS: Tab[] = ['members', 'audit']
+type ListName = Trashable
+type Tab = 'profile' | ListName | 'trash' | 'audit'
+const TABS: Tab[] = ['profile', 'sessions', 'classes', 'funds', 'expenseCategories', 'members', 'trash', 'audit']
+const ADMIN_TABS: Tab[] = ['members', 'trash', 'audit']
 
 export function Settings() {
   const { tab } = useParams()
@@ -20,17 +21,20 @@ export function Settings() {
   const { can } = useSession()
   const tabs = TABS.filter((x) => !ADMIN_TABS.includes(x) || can('members.manage'))
   const current = tabs.find((x) => x === tab)
+  const bar = useRef<HTMLElement>(null)
+  // On a phone the tabs scroll sideways: keep the chosen one in sight.
+  useEffect(() => { bar.current?.querySelector('[aria-current=page]')?.scrollIntoView({ inline: 'center', block: 'nearest' }) }, [current])
   if (!current) return <Navigate to="/settings/profile" replace />
   return (
     <>
       <PageHeader title={t('nav.settings')} sub={t('set.intro')} />
       <div className="grid items-start gap-5 lg:grid-cols-[210px_1fr]">
-        <nav aria-label={t('nav.settings')} className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-col lg:px-0">
+        <nav ref={bar} aria-label={t('nav.settings')} className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-col lg:px-0">
           {tabs.map((x) => <NavLink key={x} to={`/settings/${x}`} className={({ isActive }) => `flex min-h-[44px] items-center whitespace-nowrap rounded-xl px-4 font-semibold ${isActive ? 'bg-brand-tint text-brand' : 'text-soft hover:bg-sunk'}`}>{t(`set.${x}`)}</NavLink>)}
         </nav>
         <section className="card min-w-0">
           <div className="border-b border-line p-5"><h2 className="text-lg font-bold">{t(`set.${current}`)}</h2><p className="text-soft">{t(`set.${current}.help`)}</p>{!can('settings.write') && <p className="mt-2"><Tag tone="gold">{t('set.adminOnly')}</Tag></p>}</div>
-          {current === 'profile' ? <ProfileForm /> : current === 'audit' ? <Audit /> : <ListEditor key={current} name={current} />}
+          {current === 'profile' ? <ProfileForm /> : current === 'audit' ? <Audit /> : current === 'trash' ? <Trash /> : <ListEditor key={current} name={current} />}
         </section>
       </div>
     </>
@@ -85,6 +89,8 @@ function ListEditor<C extends ListName>({ name }: { name: C }) {
   const toast = useToast()
   const spec = useSpecs()[name] as unknown as ListSpec<C>
   const { rows, error } = useRows(name)
+  const trashed = useRows(name, 'trash').rows
+  const [deleting, setDeleting] = useState<WithId<Collections[C]> | null>(null)
   const [open, setOpen] = useState<{ row: WithId<Collections[C]> | null } | null>(null)
   const write = can(name === 'members' ? 'members.manage' : 'settings.write')
   if (error) return <Empty title={t('err.load')} />
@@ -98,8 +104,11 @@ function ListEditor<C extends ListName>({ name }: { name: C }) {
     setOpen(null)
     toast(t('ui.saved'))
   }
-  const check = (data: Collections[C]): Record<string, Key> | null =>
-    name === 'members' && !open?.row && rows.some((r) => r.id === (data as Collections['members']).email) ? { email: 'err.duplicate' } : null
+  const check = (data: Collections[C]): Record<string, Key> | null => {
+    if (name !== 'members' || open?.row) return null
+    const taken = (list: { id: string }[] | null) => list?.some((r) => r.id === (data as Collections['members']).email)
+    return taken(rows) ? { email: 'err.duplicate' } : taken(trashed) ? { email: 'err.inTrash' } : null
+  }
 
   return (
     <>
@@ -112,17 +121,20 @@ function ListEditor<C extends ListName>({ name }: { name: C }) {
                 <div className="min-w-0 flex-1"><p className={`font-semibold ${r.active ? '' : 'text-soft'}`}>{r.name}</p><div className="text-sm text-soft">{spec.line(r)}</div></div>
                 {self && <Tag tone="brand">{t('set.you')}</Tag>}{!r.active && <Tag>{t('ui.inactive')}</Tag>}
                 {write && !self && <button type="button" className="btn-icon" aria-label={`${t('ui.edit')}: ${r.name}`} onClick={() => setOpen({ row: r })}><Pencil size={18} /></button>}
+                {can('records.delete') && !self && <button type="button" className="btn-icon -ml-2 hover:text-bad" aria-label={`${t('ui.delete')}: ${r.name}`} onClick={() => setDeleting(r)}><Trash2 size={18} /></button>}
               </li>
             )
           })}
         </ul>
       ) : <Empty title={t('ui.none')} />}
       {write && <div className="border-t border-line p-4"><button type="button" className="btn-quiet w-full sm:w-auto" onClick={() => setOpen({ row: null })}><Plus size={19} aria-hidden />{t('ui.add')}</button></div>}
+      {deleting && <DeleteDialog target={{ collection: name, id: deleting.id, name: deleting.name }} onClose={() => setDeleting(null)} />}
       {open && <Modal title={`${t(`set.${name}`)}: ${t(open.row ? 'ui.edit' : 'ui.add')}`} onClose={() => setOpen(null)}><RecordForm collection={name} fields={spec.fields(!!open.row)} initial={initial as unknown as Collections[C]} onSave={save} onCancel={() => setOpen(null)} check={check} /></Modal>}
     </>
   )
 }
 
+const AUDIT_TONES = { create: 'brand', update: 'gold', delete: 'bad', restore: 'brand' } as const
 function Audit() {
   const { source } = useSession()
   const { t, lang } = useUi()
@@ -137,5 +149,5 @@ function Audit() {
   if (!state.rows.length) return <Empty title={t('set.audit.empty')} />
   const when = new Intl.DateTimeFormat(lang === 'bn' ? 'bn-BD' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Dhaka' })
   const place = (target: string) => { const c = target.split('/')[0]!; const k = `set.${c === 'settings' ? 'profile' : c}`; return isKey(k) ? t(k) : c }
-  return <ul className="divide-y divide-line">{state.rows.map((a) => <li key={a.id} className="px-5 py-3"><p><Tag tone={a.action === 'create' ? 'brand' : 'gold'}>{t(`audit.${a.action}`)}</Tag> <b className="ml-1">{place(a.target)}</b>: {a.summary}</p><p className="mt-1 break-all text-sm text-soft">{a.by}{a.at && ` · ${when.format(a.at)}`}</p></li>)}</ul>
+  return <ul className="divide-y divide-line">{state.rows.map((a) => <li key={a.id} className="px-5 py-3"><p><Tag tone={AUDIT_TONES[a.action]}>{t(`audit.${a.action}`)}</Tag> <b className="ml-1">{place(a.target)}</b>: {a.summary}</p><p className="mt-1 break-all text-sm text-soft">{a.by}{a.at && ` · ${when.format(a.at)}`}</p></li>)}</ul>
 }

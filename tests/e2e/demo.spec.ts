@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 const PAGES = ['/', '/students', '/id-cards', '/notices', '/fees', '/donations', '/expenses', '/reports',
-  ...['profile', 'sessions', 'classes', 'funds', 'expenseCategories', 'members', 'audit'].map((t) => `/settings/${t}`)]
+  ...['profile', 'sessions', 'classes', 'funds', 'expenseCategories', 'members', 'trash', 'audit'].map((t) => `/settings/${t}`)]
 const go = (page: Page, path: string) => page.evaluate((p) => { location.hash = p }, path)
 
 let problems: string[]
@@ -66,6 +66,45 @@ test('staff rules: Bangla digits in order, no duplicate email, no self edit', as
   await dialog.getByLabel('ক্রম').fill('৬')
   await dialog.getByRole('button', { name: 'সংরক্ষণ' }).click()
   await expect(page.getByText('কিতাব · ক্রম ৬')).toBeVisible()
+})
+
+test('delete moves to the Trash, restore brings it back', async ({ page }, info) => {
+  const dialog = page.getByRole('dialog')
+  const row = page.getByRole('listitem').filter({ hasText: 'যাকাত ফান্ড' })
+  await go(page, '/settings/funds')
+  await page.getByRole('button', { name: 'ডিলিট: যাকাত ফান্ড' }).click()
+  await page.screenshot({ path: `test-results/shots/${info.project.name}-delete.png` })
+  await dialog.getByRole('button', { name: 'বাতিল' }).click()
+  await expect(row).toHaveCount(1)
+  await page.getByRole('button', { name: 'ডিলিট: যাকাত ফান্ড' }).click()
+  await dialog.getByRole('button', { name: 'ডিলিট' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(row).toHaveCount(0)
+  await go(page, '/settings/trash')
+  await expect(row).toBeVisible()
+  await expect(page.getByRole('link', { name: 'ট্র্যাশ' })).toBeInViewport({ ratio: 1 })
+  await page.screenshot({ path: `test-results/shots/${info.project.name}-trash.png` })
+  await page.getByRole('button', { name: 'ফেরত আনুন: যাকাত ফান্ড' }).click()
+  await expect(page.getByText('ট্র্যাশ খালি')).toBeVisible()
+  await go(page, '/settings/funds')
+  await expect(row).toHaveCount(1)
+  await go(page, '/settings/audit')
+  await expect(page.getByRole('listitem').filter({ hasText: 'যাকাত ফান্ড' })).toHaveCount(2)
+})
+
+test('deleted staff: no button for yourself, and the email points to the Trash', async ({ page }) => {
+  const dialog = page.getByRole('dialog')
+  await go(page, '/settings/members')
+  await expect(page.getByRole('button', { name: 'ডিলিট: নমুনা অ্যাডমিন' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'ডিলিট: নমুনা অফিস সহকারী' }).click()
+  await expect(dialog).toContainText('অনুমতি হারাবেন')
+  await dialog.getByRole('button', { name: 'ডিলিট' }).click()
+  await expect(dialog).toBeHidden()
+  await page.getByRole('button', { name: 'নতুন যোগ' }).click()
+  await dialog.getByLabel('নাম').fill('নতুন')
+  await dialog.getByLabel('Google ইমেইল').fill('office@example.com')
+  await dialog.getByRole('button', { name: 'সংরক্ষণ' }).click()
+  await expect(dialog.getByText('এই ইমেইল ট্র্যাশে আছে')).toBeVisible()
 })
 
 test('students can be searched and lead to the fee screen', async ({ page }) => {

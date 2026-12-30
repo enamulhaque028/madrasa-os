@@ -111,7 +111,8 @@ docs/
 
 Rules:
 
-1. **Money records are never edited or deleted.** A mistake is cancelled with a reason and entered again. Both stay visible.
+1. **Money records are never edited or deleted.** A mistake is cancelled with a reason and entered again. Both stay visible. Only an admin can cancel.
+   Other records can be deleted by an admin, which moves them to a Trash they can be restored from.
 2. **A payment saves completely or not at all.** Receipt number, payment, student balance, monthly total and log entry go in one transaction.
 3. **No double charging.** Each charge has a fixed key, such as `2027-01 monthly`, so running the monthly fees twice adds nothing.
 4. **Old receipts never change.** The name, class and amounts are stored on the receipt.

@@ -2,7 +2,7 @@
 import { initializeApp, type FirebaseOptions } from 'firebase/app'
 import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth'
 import {
-  collection, doc, getDocFromServer, getDocsFromServer, initializeFirestore, limit as take, onSnapshot, orderBy, persistentLocalCache,
+  collection, deleteField, doc, getDocFromServer, getDocsFromServer, initializeFirestore, limit as take, onSnapshot, orderBy, persistentLocalCache,
   persistentMultipleTabManager, query, serverTimestamp, terminate, clearIndexedDbPersistence, Timestamp, writeBatch, type Firestore,
 } from 'firebase/firestore'
 import { SCHEMAS, memberSchema, type AuditEntry, type CollectionName, type WithId } from '@/domain/schemas'
@@ -20,8 +20,9 @@ export function createSource(db: Firestore, email: string): DataSource {
           const rows = []
           for (const d of snap.docs) {
             // A record that does not match its schema is reported, never shown half-read.
-            const parsed = SCHEMAS[name].safeParse(d.data())
-            if (parsed.success) rows.push({ ...parsed.data, id: d.id })
+            const raw = d.data({ serverTimestamps: 'estimate' })
+            const parsed = SCHEMAS[name].safeParse(raw)
+            if (parsed.success) rows.push({ ...parsed.data, id: d.id, ...('deletedAt' in raw && { deletedAt: raw.deletedAt instanceof Timestamp ? raw.deletedAt.toDate() : new Date(0) }) })
             else console.error(`Skipped invalid record ${name}/${d.id}`, parsed.error.issues)
           }
           onData(rows as never)
@@ -39,6 +40,14 @@ export function createSource(db: Firestore, email: string): DataSource {
       const batch = writeBatch(db)
       batch.set(ref, { ...clean, auditId: log.id })
       batch.set(log, { at: serverTimestamp(), by: email, action: isNew ? 'create' : 'update', target: `${name}/${ref.id}`, summary: summary.slice(0, 200) })
+      await batch.commit()
+    },
+    async setTrashed(name, id, trashed, summary) {
+      if (navigator.onLine === false) throw new Error('offline')
+      const log = doc(collection(db, 'auditLog'))
+      const batch = writeBatch(db)
+      batch.update(doc(db, name, id), { deletedAt: trashed ? serverTimestamp() : deleteField(), auditId: log.id })
+      batch.set(log, { at: serverTimestamp(), by: email, action: trashed ? 'delete' : 'restore', target: `${name}/${id}`, summary: summary.slice(0, 200) })
       await batch.commit()
     },
     async recentAudit(limit) {
@@ -68,7 +77,7 @@ export function startFirebase(config: FirebaseOptions, onState: (s: AuthState) =
       doc(db, 'members', account.email),
       (snap) => {
         const parsed = memberSchema.safeParse(snap.data())
-        if (parsed.success && parsed.data.active) {
+        if (parsed.success && parsed.data.active && snap.get('deletedAt') === undefined) {
           onState({ status: 'ready', account, member: { ...parsed.data, id: snap.id }, source })
         } else if (!snap.metadata.fromCache || snap.exists()) {
           onState({ status: 'notMember', account })

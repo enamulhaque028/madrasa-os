@@ -13,14 +13,14 @@ export function useSession() {
   return { ...s, can: (p: Permission) => can(s.member.role, p) }
 }
 
-/** Live rows of a collection. `rows` is null until the first answer. */
-export function useRows<C extends CollectionName>(name: C) {
+/** Live rows of a collection, without those in the Trash unless asked for. `rows` is null until the first answer. */
+export function useRows<C extends CollectionName>(name: C, which: 'live' | 'trash' = 'live') {
   const { source } = useSession()
   const [state, setState] = useState<{ rows: WithId<Collections[C]>[] | null; error: Error | null }>({ rows: null, error: null })
   useEffect(() => {
     setState({ rows: null, error: null })
-    return source.watch(name, (rows) => setState({ rows, error: null }), (error) => setState((s) => ({ ...s, error })))
-  }, [source, name])
+    return source.watch(name, (rows) => setState({ rows: rows.filter((r) => !!r.deletedAt === (which === 'trash')), error: null }), (error) => setState((s) => ({ ...s, error })))
+  }, [source, name, which])
   return state
 }
 

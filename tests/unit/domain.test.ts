@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { dateText, groupBd, parseTaka, searchKey, taka, todayInDhaka } from '@/domain/format'
-import { can } from '@/domain/roles'
+import { ROLES, can } from '@/domain/roles'
 import { memberSchema, sessionSchema } from '@/domain/schemas'
 import { createDemoSource } from '@/data/demo'
 
@@ -35,6 +35,7 @@ describe('roles', () => {
     expect(can('accountant', 'money.cancel')).toBe(false)
     expect(can('viewer', 'students.write')).toBe(false)
     expect(can('admin', 'members.manage')).toBe(true)
+    expect(ROLES.filter((r) => can(r, 'records.delete'))).toEqual(['admin'])
   })
 })
 

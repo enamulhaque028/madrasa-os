@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
-import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, writeBatch, type Firestore } from 'firebase/firestore'
+import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, serverTimestamp, setDoc, writeBatch, type Firestore } from 'firebase/firestore'
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
 
 let env: RulesTestEnvironment
@@ -92,6 +92,51 @@ describe('staff', () => {
   it('refuses unknown roles and mismatched emails', async () => {
     await assertFails(save(as('admin'), 'admin', 'members', mail('n'), member('n', 'owner')))
     await assertFails(save(as('admin'), 'admin', 'members', mail('n'), member('other')))
+  })
+})
+
+describe('Trash', () => {
+  /** `patch` adds to the change; `action` replaces the matching log entry. */
+  const move = (who: string, id: string, trashed: boolean, o: { patch?: object; action?: string; coll?: string } = {}) => {
+    const db = as(who)
+    const coll = o.coll ?? 'funds'
+    const log = doc(collection(db, 'auditLog'))
+    const b = writeBatch(db)
+    b.update(doc(db, coll, id), { deletedAt: trashed ? serverTimestamp() : deleteField(), auditId: log.id, ...o.patch })
+    b.set(log, { at: serverTimestamp(), by: mail(who), action: o.action ?? (trashed ? 'delete' : 'restore'), target: `${coll}/${id}`, summary: 't' })
+    return b.commit()
+  }
+  it('is for admins only, both ways', async () => {
+    for (const r of ['accountant', 'office', 'viewer']) await assertFails(move(r, 'f1', true))
+    await assertSucceeds(move('admin', 'f1', true))
+    for (const r of ['accountant', 'office', 'viewer']) await assertFails(move(r, 'f1', false))
+    await assertSucceeds(move('admin', 'f1', false))
+  })
+  it('changes nothing else, uses the server time and is logged as what it is', async () => {
+    await assertFails(move('admin', 'f1', true, { patch: { name: 'other' } }))
+    await assertFails(move('admin', 'f1', true, { patch: { deletedAt: new Date(0) } }))
+    await assertFails(move('admin', 'f1', true, { action: 'update' }))
+    await assertSucceeds(move('admin', 'f1', true))
+    await assertFails(move('admin', 'f1', false, { patch: { name: 'other' } }))
+    await assertFails(move('admin', 'f1', false, { action: 'update' }))
+  })
+  it('refuses edits, a second delete and a real delete of a deleted record', async () => {
+    await assertSucceeds(move('admin', 'f1', true))
+    await assertFails(save(as('admin'), 'admin', 'funds', 'f1', fund))
+    await assertFails(move('admin', 'f1', true))
+    await assertFails(deleteDoc(doc(as('admin'), 'funds', 'f1')))
+  })
+  it('refuses a new record that starts deleted, and deleting the madrasa details', async () => {
+    await assertFails(save(as('admin'), 'admin', 'funds', 'new', { ...fund, deletedAt: serverTimestamp() }))
+    await assertSucceeds(save(as('admin'), 'admin', 'settings', 'profile', { nameBn: 'ম', nameEn: '', addressBn: '', phone: '', email: '', established: '', registrationNo: '' }))
+    await assertFails(move('admin', 'profile', true, { coll: 'settings' }))
+  })
+  it('takes access away from deleted staff until restored, and never from oneself', async () => {
+    await assertFails(move('admin', mail('admin'), true, { coll: 'members' }))
+    await assertSucceeds(move('admin', mail('office'), true, { coll: 'members' }))
+    await assertFails(getDocs(collection(as('office'), 'funds')))
+    await assertSucceeds(move('admin', mail('office'), false, { coll: 'members' }))
+    await assertSucceeds(getDocs(collection(as('office'), 'funds')))
   })
 })
 

@@ -54,7 +54,7 @@ export type Member = z.infer<typeof memberSchema>
 export type AuditEntry = {
   at: Date | null
   by: string
-  action: 'create' | 'update'
+  action: 'create' | 'update' | 'delete' | 'restore'
   target: string
   summary: string
 }
@@ -69,7 +69,10 @@ export type Collections = {
   members: Member
 }
 export type CollectionName = keyof Collections
-export type WithId<T> = T & { id: string }
+/** Records an admin can move to the Trash and restore. Money records are never on this list: they are cancelled. */
+export type Trashable = Exclude<CollectionName, 'settings'>
+/** `deletedAt` is set while the record is in the Trash. */
+export type WithId<T> = T & { id: string; deletedAt?: Date }
 
 export const SCHEMAS = {
   settings: profileSchema,

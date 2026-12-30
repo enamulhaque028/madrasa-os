@@ -6,10 +6,10 @@ Last updated: 2026-12-30. Scope and reasons are in [PLAN.md](PLAN.md).
 
 | Phase | Status | Done |
 |---|---|---|
-| 1. Foundation | 🔄 Working with the live database; publishing waits for the owner | 13 of 14 |
+| 1. Foundation | 🔄 Working with the live database; publishing waits for the owner | 13 of 15 |
 | 2. Students and ID cards | ⬜ | 0 of 9 |
 | 3. Fees | ⬜ | 0 of 9 |
-| 4. Donations, income and expenses | ⬜ | 0 of 7 |
+| 4. Donations, income and expenses | ⬜ | 0 of 8 |
 | 5. Notices and dashboard | ⬜ | 0 of 4 |
 | 6. Backup and launch | ⬜ | 0 of 8 |
 
@@ -44,13 +44,14 @@ the finished product. **Agents: when the product is ready to deliver, remind the
 | 1.12 | Create the Firebase project and first admin | ✅ |
 | 1.13 | Test real Google sign-in and saving to the live database | ✅ |
 | 1.14 | Publish on GitHub Pages | ⏳ |
+| 1.15 | Delete and restore for admins (Trash): built and tested; new rules not yet published to the live database | 🔄 |
 
 ## Phase 2: Students and ID cards
 
 | No. | Task | Status |
 |---|---|---|
 | 2.1 | Student records and database rules | ⬜ |
-| 2.2 | Add and edit a student, with guardian and consent | ⬜ |
+| 2.2 | Add and edit a student, with guardian and consent; admin delete and restore | ⬜ |
 | 2.3 | Photo and document upload, compressed | ⬜ |
 | 2.4 | List, search, filters and profile page | ⬜ |
 | 2.5 | Excel import with error check, and export | ⬜ |
@@ -77,19 +78,20 @@ the finished product. **Agents: when the product is ready to deliver, remind the
 
 | No. | Task | Status |
 |---|---|---|
-| 4.1 | Donor database | ⬜ |
+| 4.1 | Donor database, with admin delete and restore | ⬜ |
 | 4.2 | Donations by fund, with receipts | ⬜ |
 | 4.3 | Other income | ⬜ |
 | 4.4 | Expenses by fund and category, with vouchers | ⬜ |
 | 4.5 | Fund balances | ⬜ |
 | 4.6 | Reports by date: print, PDF and Excel | ⬜ |
-| 4.7 | Tests, documents and owner review | ⬜ |
+| 4.7 | Admin cancels a donation, income or expense with a reason | ⬜ |
+| 4.8 | Tests, documents and owner review | ⬜ |
 
 ## Phase 5: Notices and dashboard
 
 | No. | Task | Status |
 |---|---|---|
-| 5.1 | Write, publish and archive notices | ⬜ |
+| 5.1 | Write, publish and archive notices; admin delete and restore | ⬜ |
 | 5.2 | Letterhead with English, Bangla and Hijri dates; print and PDF | ⬜ |
 | 5.3 | Dashboard with real figures | ⬜ |
 | 5.4 | Tests, documents and owner review | ⬜ |

@@ -10,7 +10,7 @@ service cloud.firestore {
     function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
     function memberPath() { return /databases/$(db)/documents/members/$(email()); }
     function me() { return get(memberPath()).data; }
-    function isMember() { return signedIn() && exists(memberPath()) && me().active == true; }
+    function isMember() { return signedIn() && exists(memberPath()) && me().active == true && !('deletedAt' in me()); }
     function isAdmin() { return isMember() && me().role == 'admin'; }
 
     // ---- value checks ----
@@ -21,12 +21,31 @@ service cloud.firestore {
       return request.resource.data.keys().hasOnly(names) && request.resource.data.keys().hasAll(names);
     }
 
-    // Every change must arrive together with its own new activity-log entry naming this record.
+    // Like onlyFields, for records that can be moved to the Trash (they then also carry deletedAt).
+    function recordFields(names) {
+      return request.resource.data.keys().hasOnly(names.concat(['deletedAt'])) && request.resource.data.keys().hasAll(names);
+    }
+
+    // ---- Trash: deletedAt present = deleted. Only admins delete and restore, and neither step may
+    // change anything else. A record in the Trash cannot be edited.
+    function wasDeleted() { return resource != null && 'deletedAt' in resource.data; }
+    function nowDeleted() { return 'deletedAt' in request.resource.data; }
+    function trashStep() {
+      return (!wasDeleted() && !nowDeleted())
+        || (resource != null && wasDeleted() != nowDeleted() && isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deletedAt', 'auditId'])
+          && (!nowDeleted() || request.resource.data.deletedAt == request.time));
+    }
+
+    // Every change must arrive together with its own new activity-log entry naming this record and what was done.
     function logged(coll, id) {
       let logPath = /databases/$(db)/documents/auditLog/$(request.resource.data.auditId);
+      let entry = getAfter(logPath).data;
       return !exists(logPath)
-        && getAfter(logPath).data.target == coll + '/' + id
-        && getAfter(logPath).data.by == email();
+        && entry.target == coll + '/' + id
+        && entry.by == email()
+        && trashStep()
+        && (nowDeleted() ? entry.action == 'delete' : wasDeleted() ? entry.action == 'restore' : entry.action in ['create', 'update']);
     }
 
     match /auditLog/{id} {
@@ -35,7 +54,7 @@ service cloud.firestore {
         && onlyFields(['at', 'by', 'action', 'target', 'summary'])
         && request.resource.data.at == request.time
         && request.resource.data.by == email()
-        && request.resource.data.action in ['create', 'update']
+        && request.resource.data.action in ['create', 'update', 'delete', 'restore']
         && filled(request.resource.data.target, 200)
         && text(request.resource.data.summary, 200);
       // No update or delete: history cannot be rewritten.
@@ -47,7 +66,7 @@ service cloud.firestore {
       allow read: if isAdmin();
       // Admins cannot change their own entry, so there is always at least one admin left.
       allow create, update: if isAdmin() && id != email()
-        && onlyFields(['email', 'name', 'role', 'active', 'auditId'])
+        && recordFields(['email', 'name', 'role', 'active', 'auditId'])
         && request.resource.data.email == id && id == id.lower()
         && id.matches('^[^@/ ]+@[^@/ ]+[.][^@/ ]+$')
         && filled(request.resource.data.name, 80)
@@ -73,7 +92,7 @@ service cloud.firestore {
     match /sessions/{id} {
       allow read: if isMember();
       allow create, update: if isAdmin()
-        && onlyFields(['name', 'startsOn', 'endsOn', 'active', 'auditId'])
+        && recordFields(['name', 'startsOn', 'endsOn', 'active', 'auditId'])
         && filled(request.resource.data.name, 60)
         && isoDate(request.resource.data.startsOn) && isoDate(request.resource.data.endsOn)
         && request.resource.data.endsOn > request.resource.data.startsOn
@@ -84,7 +103,7 @@ service cloud.firestore {
     match /classes/{id} {
       allow read: if isMember();
       allow create, update: if isAdmin()
-        && onlyFields(['name', 'department', 'order', 'active', 'auditId'])
+        && recordFields(['name', 'department', 'order', 'active', 'auditId'])
         && filled(request.resource.data.name, 60)
         && filled(request.resource.data.department, 60)
         && request.resource.data.order is int
@@ -96,7 +115,7 @@ service cloud.firestore {
     match /funds/{id} {
       allow read: if isMember();
       allow create, update: if isAdmin()
-        && onlyFields(['name', 'restricted', 'active', 'auditId'])
+        && recordFields(['name', 'restricted', 'active', 'auditId'])
         && filled(request.resource.data.name, 60)
         && request.resource.data.restricted is bool
         && request.resource.data.active is bool
@@ -106,7 +125,7 @@ service cloud.firestore {
     match /expenseCategories/{id} {
       allow read: if isMember();
       allow create, update: if isAdmin()
-        && onlyFields(['name', 'active', 'auditId'])
+        && recordFields(['name', 'active', 'auditId'])
         && filled(request.resource.data.name, 60)
         && request.resource.data.active is bool
         && logged('expenseCategories', id);

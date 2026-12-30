@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { SCHEMAS, type CollectionName, type Collections } from '@/domain/schemas'
 import { toEnDigits } from '@/domain/format'
 import { Field } from '@/ui/components'
+import { saveError } from '@/ui/saveError'
 import { isKey, useUi, type Key } from '@/ui/i18n'
 
 export type FieldSpec = { name: string; label: Key; type?: 'text' | 'tel' | 'email' | 'date' | 'number' | 'check' | 'select'; options?: { value: string; label: string; help?: string }[]; disabled?: boolean; full?: boolean }
@@ -38,8 +39,7 @@ export function RecordForm<C extends CollectionName>({ collection, fields, initi
     try {
       await onSave(parsed.data as Collections[C])
     } catch (err) {
-      const code = (err as { code?: string }).code
-      setFailure(code === 'permission-denied' ? 'err.denied' : !navigator.onLine || code === 'unavailable' ? 'err.offline' : 'err.save')
+      setFailure(saveError(err))
     } finally {
       setBusy(false)
     }

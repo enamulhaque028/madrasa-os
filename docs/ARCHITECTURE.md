@@ -28,6 +28,11 @@ tests/e2e     browser journeys on the production build
 `auditId`, and `auditLog/{auditId}`. The rules check that the log entry is new, names this record and
 this user, and has the server's time. Offline, `save` fails with a message instead of queueing.
 
+**Trash.** `source.setTrashed` adds or removes `deletedAt`, logged as `delete` or `restore`. The rules allow it to admins
+only, refuse any other change in the same step, and refuse edits while a record is in the Trash. `useRows(name)` leaves
+deleted records out; `useRows(name, 'trash')` returns only them. Deleted staff lose access at once. Because the record
+still exists, older records that point to it can still show its name.
+
 ## Data model so far
 
 | Path | Fields | Write |
@@ -39,6 +44,9 @@ this user, and has the server's time. Offline, `save` fails with a message inste
 | `expenseCategories/{id}` | name, active | admin |
 | `members/{email}` | email, name, role, active | admin, not own entry |
 | `auditLog/{id}` | at, by, action, target, summary | with each change; never edited |
+
+All but `settings`, `auditLog` and money records may also carry `deletedAt`: use `recordFields` in the rules, add the
+name to `Trashable`, and add it to `features/settings/Trash.tsx`.
 
 Dates are `YYYY-MM-DD` text, so time zones cannot shift them. `todayInDhaka()` gives today.
 Later collections are in `docs/PLAN.md`, section 5. Anything without a rule is refused.

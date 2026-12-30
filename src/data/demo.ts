@@ -66,6 +66,15 @@ export function createDemoSource(): DataSource {
       audit.unshift({ id: `a${next++}`, at: new Date(), by: DEMO_EMAIL, action: at >= 0 ? 'update' : 'create', target: `${name}/${key}`, summary })
       listeners.get(name)?.forEach((emit) => emit())
     },
+    async setTrashed(name, id, trashed, summary) {
+      const rows = store[name] as WithId<object>[]
+      const at = rows.findIndex((r) => r.id === id)
+      if (at < 0) throw new Error('not found')
+      const { deletedAt: _, ...row } = rows[at]!
+      rows[at] = trashed ? { ...row, deletedAt: new Date() } : row
+      audit.unshift({ id: `a${next++}`, at: new Date(), by: DEMO_EMAIL, action: trashed ? 'delete' : 'restore', target: `${name}/${id}`, summary })
+      listeners.get(name)?.forEach((emit) => emit())
+    },
     async recentAudit(limit) {
       return audit.slice(0, limit)
     },

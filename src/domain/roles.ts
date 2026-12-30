@@ -7,13 +7,14 @@ export type Permission =
   | 'settings.write'
   | 'members.manage'
   | 'audit.read'
+  | 'records.delete'
   | 'students.write'
   | 'notices.write'
   | 'money.write'
   | 'money.cancel'
 
 const GRANTS: Record<Role, readonly Permission[]> = {
-  admin: ['settings.write', 'members.manage', 'audit.read', 'students.write', 'notices.write', 'money.write', 'money.cancel'],
+  admin: ['settings.write', 'members.manage', 'audit.read', 'records.delete', 'students.write', 'notices.write', 'money.write', 'money.cancel'],
   accountant: ['money.write'],
   office: ['students.write', 'notices.write'],
   viewer: [],
