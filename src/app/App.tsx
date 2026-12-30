@@ -9,14 +9,17 @@ import { Dashboard } from '@/features/dashboard/Dashboard'
 import { FeesPreview } from '@/features/fees/FeesPreview'
 import { Settings } from '@/features/settings/Settings'
 import { ComingSoon } from '@/features/soon/ComingSoon'
-import { StudentsPreview } from '@/features/students/StudentsPreview'
+import { StudentEditor } from '@/features/students/StudentEditor'
+import { StudentProfile } from '@/features/students/StudentProfile'
+import { StudentsExcel } from '@/features/students/StudentsExcel'
+import { Students } from '@/features/students/Students'
 import { Loading, ToastHost } from '@/ui/components'
 import { UiContext } from '@/ui/i18n'
 import { ALL_ITEMS } from './nav'
 import { SessionContext, type Ready } from './session'
 import { Shell } from './Shell'
 
-const PREVIEWS: Record<string, () => React.JSX.Element> = { '/students': StudentsPreview, '/fees': FeesPreview }
+const PREVIEWS: Record<string, () => React.JSX.Element> = { '/fees': FeesPreview }
 
 /** Small device preferences only. Madrasa data is never kept in localStorage. */
 function usePref<T extends string>(key: string, start: () => T, allowed: readonly T[]) {
@@ -63,10 +66,16 @@ function Access() {
 
 function Screens({ demo }: { demo: boolean }) {
   return (
-    <HashRouter>
+    // Without transitions: filters live in the address, and a delayed update loses the first of two quick changes.
+    <HashRouter useTransitions={false}>
       <Routes>
         <Route element={<Shell />}>
           <Route index element={<Dashboard />} />
+          <Route path="students" element={<Students />} />
+          <Route path="students/new" element={<StudentEditor />} />
+          <Route path="students/excel" element={<StudentsExcel />} />
+          <Route path="students/:id" element={<StudentProfile />} />
+          <Route path="students/:id/edit" element={<StudentEditor />} />
           <Route path="settings/:tab?" element={<Settings />} />
           {ALL_ITEMS.filter((i) => i.phase).map((i) => {
             const Preview = demo ? PREVIEWS[i.path] : undefined

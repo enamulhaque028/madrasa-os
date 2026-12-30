@@ -10,6 +10,11 @@
 | 2026-12-30 | Admins cannot change their own entry | There is always at least one working admin. |
 | 2026-12-30 | Log entry enforced by the rules | A changed or hacked copy of the app cannot skip it. |
 | 2026-12-30 | Admin delete goes to a Trash; money is cancelled, never deleted (owner chose) | A mistaken click loses nothing, and the accounts keep matching the printed receipts. |
+| 2026-12-30 | Student number: year plus four digits, given by the database | Unique with several staff, short enough to say aloud and type. |
+| 2026-12-30 | Student lists download only changes | 1,000 students reopened 50 times would use the whole free daily limit. |
+| 2026-12-30 | Scans visible to office and admin only | A birth certificate is not needed for fees or viewing. |
+| 2026-12-30 | Excel import only adds students, never changes them | An old sheet could silently overwrite newer data. |
+| 2026-12-30 | Own small Excel code on `fflate` | The well-known libraries are 2 to 20 MB or no longer kept up; we need one plain table. |
 | 2026-12-30 | No offline writes | The user must know whether something was saved; receipt numbers need the server. |
 | 2026-12-30 | `#/` addresses and a relative base path | GitHub Pages has no redirects; the build also works at any other address. |
 | 2026-12-30 | Tailwind CSS 3 | Version 4 needs a newer browser than Chrome 109 (Windows 7). |

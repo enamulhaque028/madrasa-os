@@ -45,6 +45,9 @@ export function dateText(iso: string, lang: Lang): string {
   return digits(`${Number(m[3])} ${monthName(Number(m[2]), lang)} ${m[1]}`, lang)
 }
 
+/** 01700000010 -> 01700-000010 */
+export const phoneText = (phone: string, lang: Lang): string => digits(phone.replace(/^(\d{5})(\d{6})$/, '$1-$2'), lang)
+
 /** Today in Bangladesh, whatever the computer's own time zone is. */
 export const todayInDhaka = (now = new Date()): string =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)

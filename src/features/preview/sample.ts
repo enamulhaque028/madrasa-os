@@ -1,18 +1,14 @@
 // Invented figures for the design previews, shown only in the demo.
-// Phases 2 to 4 replace these with real records.
-export type SampleStudent = { id: string; name: string; classId: string; roll: number; guardian: string; phone: string; residential: boolean; fees: { label: string; amount: number }[] }
+// Phases 3 to 5 replace these with real records.
+import { DEMO_STUDENTS } from '@/data/demo'
 
-const NAMES = ['মুহাম্মদ আব্দুল্লাহ', 'আহমাদ হাসান', 'ইবরাহীম খলিল', 'ইউসুফ জামিল', 'উসমান গনি', 'হামযা রহমান', 'আবু বকর সিদ্দীক', 'সালমান ফারসি', 'বিলাল হোসাইন', 'মাহমুদুল হাসান', 'তালহা যুবায়ের', 'আনাস মালিক', 'মুআয ইসলাম', 'সুফিয়ান সাওরী', 'নোমান আহমাদ', 'যায়েদ কারীম']
-const GUARDIANS = ['আব্দুর রহীম', 'নূরুল ইসলাম', 'শফিকুর রহমান', 'কামাল উদ্দীন', 'জহিরুল হক']
-const CLASSES = ['c1', 'c2', 'c3', 'c4', 'c5']
+export type SampleStudent = { id: string; name: string; classId: string; roll: number; residential: boolean; fees: { label: string; amount: number }[] }
 
-export const students: SampleStudent[] = NAMES.map((name, i) => {
-  const residential = i % 3 !== 0
-  const monthly = residential ? 3500 : 1200
+export const students: SampleStudent[] = DEMO_STUDENTS.map((s, i) => {
+  const monthly = s.residential ? 3500 : 1200
   const dueMonths = [2, 0, 1, 0, 3, 0, 1][i % 7]!
   return {
-    id: `26${String(i + 1).padStart(4, '0')}`, name, classId: CLASSES[i % 5]!, roll: Math.floor(i / 5) + 1,
-    guardian: GUARDIANS[i % 5]!, phone: `01700-0000${String(i + 10)}`, residential,
+    id: s.id, name: s.nameBn, classId: s.classId, roll: s.roll, residential: s.residential,
     fees: [
       ...['অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'].slice(3 - dueMonths).map((m) => ({ label: `মাসিক ফি, ${m}`, amount: monthly })),
       ...(dueMonths > 1 ? [{ label: 'দ্বিতীয় সাময়িক পরীক্ষার ফি', amount: 500 }] : []),

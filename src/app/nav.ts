@@ -5,7 +5,7 @@ export type NavItem = { path: string; label: Key; short?: Key; icon: LucideIcon;
 export const NAV: { group: Key | null; items: NavItem[] }[] = [
   { group: null, items: [{ path: '/', label: 'nav.dashboard', icon: LayoutDashboard }] },
   { group: 'nav.group.people', items: [
-    { path: '/students', label: 'nav.students', icon: Users, phase: 2 },
+    { path: '/students', label: 'nav.students', icon: Users },
     { path: '/id-cards', label: 'nav.idCards', icon: IdCard, phase: 2 },
     { path: '/notices', label: 'nav.notices', icon: Megaphone, phase: 5 },
   ] },

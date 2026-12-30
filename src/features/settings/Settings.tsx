@@ -10,7 +10,7 @@ import { isKey, useUi, type Key } from '@/ui/i18n'
 import { RecordForm, type FieldSpec } from './RecordForm'
 import { DeleteDialog, Trash } from './Trash'
 
-type ListName = Trashable
+type ListName = Exclude<Trashable, 'students'>
 type Tab = 'profile' | ListName | 'trash' | 'audit'
 const TABS: Tab[] = ['profile', 'sessions', 'classes', 'funds', 'expenseCategories', 'members', 'trash', 'audit']
 const ADMIN_TABS: Tab[] = ['members', 'trash', 'audit']

@@ -42,7 +42,7 @@ Do not run two `npm install` commands at once: one drops the other's `package.js
    screen shows). Change both together, with a rules test.
 5. **Nothing is erased.** An admin's Delete moves a record to the Trash (`source.setTrashed`, field `deletedAt`) and can
    be undone. Money records (Phase 3 on) are never deleted or edited: an admin cancels them with a reason.
-6. **Every write goes through `DataSource.save` or `setTrashed`**, which add the activity-log entry in the same commit.
+6. **Every write goes through a `DataSource` method** (`save`, `saveStudent`, `setTrashed`, ...), which adds the activity-log entry in the same commit.
    The rules refuse a write without one.
 7. **Money is whole taka integers.** Use `taka()`, `groupBd()` and `parseTaka()` from `src/domain/format.ts`.
 8. **Only `src/data/` imports Firebase.** `src/domain/` imports neither React nor Firebase.
@@ -63,10 +63,12 @@ Task by task: `docs/TASKS.md`. Things to know:
 
 - **Phase 1 (foundation): built** 2026-12-30. Sign-in, roles, rules, settings, app frame, demo.
   - Live Firebase project `madrasa-os` (Mumbai, Spark plan) is connected and its rules are published. Google sign-in
-    and saving were confirmed there on 2026-12-30. It holds sample settings and runs on the developer's account for
-    now (`docs/TASKS.md`, D1 and D3). Publish `firestore.rules` there by hand whenever
-    it changes (last published 2026-12-30, with the Trash).
-  - Dashboard, Students and Collect fees show **invented figures in the demo only**
+    and saving were confirmed there on 2026-12-30. It runs on the developer's account and is for **development and client demos**
+    until delivery, when the owner gives the real account (`docs/TASKS.md`, D1). Add invented data there as needed. Publish `firestore.rules` there by hand whenever
+    it changes (last published 2026-12-30, with students).
+  - Dashboard and Collect fees show **invented figures in the demo only**
     (`src/features/preview/sample.ts`). Replace each as its phase is built, then delete that folder.
   - With real sign-in, unbuilt pages show "not built yet".
-- **Next: Phase 2**, students and ID cards.
+- **Phase 2 (students and ID cards): 2.1 to 2.5 built** 2026-12-30: records, form, photo, documents, list, profile, Excel.
+  The database holds 15 invented students; Excel import, photo and document were tested there.
+- **Next:** 2.6 promotion, 2.7 ID cards.

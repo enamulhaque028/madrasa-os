@@ -54,7 +54,7 @@ describe('access', () => {
     await assertSucceeds(getDocs(collection(as('admin'), 'members')))
   })
   it('refuses collections that have no rules yet', async () => {
-    await assertFails(getDocs(collection(as('admin'), 'students')))
+    await assertFails(getDocs(collection(as('admin'), 'payments')))
     await assertFails(setDoc(doc(as('admin'), 'payments', 'p'), { amount: 1 }))
   })
 })
@@ -137,6 +137,80 @@ describe('Trash', () => {
     await assertFails(getDocs(collection(as('office'), 'funds')))
     await assertSucceeds(move('admin', mail('office'), false, { coll: 'members' }))
     await assertSucceeds(getDocs(collection(as('office'), 'funds')))
+  })
+})
+
+describe('students', () => {
+  const student = {
+    nameBn: 'ক', nameEn: '', birthDate: '', bloodGroup: '', fatherName: 'খ', motherName: '', guardianName: '', phone: '01700000010', address: '', classId: 'c1',
+    sessionId: 's1', roll: 1, residential: true, admittedOn: '2026-03-28', leftOn: '', consentOn: '', thumb: '',
+  }
+  type StudentOpts = { last?: number; data?: object; photo?: object; action?: string }
+  const put = (who: string, id: string, o: StudentOpts = {}) => {
+    const db = as(who)
+    const log = doc(collection(db, 'auditLog'))
+    const b = writeBatch(db)
+    if (o.last) b.set(doc(db, 'counters', 'students-26'), { last: o.last })
+    b.set(doc(db, 'students', id), { ...student, updatedAt: serverTimestamp(), auditId: log.id, ...o.data })
+    if (o.photo) b.set(doc(db, 'studentPhotos', id), { auditId: log.id, ...o.photo })
+    b.set(log, { at: serverTimestamp(), by: mail(who), action: o.action ?? 'create', target: `students/${id}`, summary: 't' })
+    return b.commit()
+  }
+  const file = (who: string, id: string, data: object = {}) => {
+    const db = as(who)
+    const log = doc(collection(db, 'auditLog'))
+    const b = writeBatch(db)
+    b.set(doc(db, 'studentFiles', id), { studentId: '260001', name: 'scan', data: 'data:image/jpeg;base64,x', updatedAt: serverTimestamp(), auditId: log.id, ...data })
+    b.set(log, { at: serverTimestamp(), by: mail(who), action: 'create', target: `studentFiles/${id}`, summary: 't' })
+    return b.commit()
+  }
+
+  it('are saved by office and admin, and seen by all staff', async () => {
+    for (const r of ['accountant', 'viewer', 'stranger']) await assertFails(put(r, '260001', { last: 1 }))
+    await assertSucceeds(put('office', '260001', { last: 1, photo: { data: 'x' } }))
+    await assertSucceeds(put('admin', '260001', { data: { roll: 2 }, action: 'update' }))
+    for (const r of ROLES) await assertSucceeds(getDocs(collection(as(r), 'students')))
+    await assertFails(getDocs(collection(as('stranger'), 'students')))
+  })
+  it('need a number from the counter, which only goes up', async () => {
+    await assertFails(put('office', '260001'))
+    await assertFails(put('office', '260005', { last: 4 }))
+    await assertFails(put('office', 'abc', { last: 4 }))
+    await assertSucceeds(put('office', '260004', { last: 4 }))
+    await assertFails(put('office', '260003', { last: 3 }))
+    await assertFails(setDoc(doc(as('accountant'), 'counters', 'students-26'), { last: 9 }))
+  })
+  it('refuse wrong values', async () => {
+    for (const data of [{ nameBn: '' }, { phone: '12345' }, { roll: 0 }, { roll: 1.5 }, { bloodGroup: 'X' }, { birthDate: 'soon' }, { admittedOn: '' }, { classId: '' }, { extra: 1 }, { updatedAt: new Date(0) }, { thumb: 'x'.repeat(9001) }]) {
+      await assertFails(put('office', '260001', { last: 1, data }))
+    }
+    await assertFails(put('office', '260001', { last: 1, photo: { data: 'x'.repeat(200001) } }))
+  })
+  it('take a photo only together with the student', async () => {
+    await assertSucceeds(put('office', '260001', { last: 1 }))
+    await assertFails(setDoc(doc(as('office'), 'studentPhotos', '260001'), { data: 'x', auditId: 'none' }))
+  })
+  it('go to the Trash by an admin only', async () => {
+    await assertSucceeds(put('office', '260001', { last: 1 }))
+    const move = (who: string) => {
+      const db = as(who)
+      const log = doc(collection(db, 'auditLog'))
+      const b = writeBatch(db)
+      b.update(doc(db, 'students', '260001'), { deletedAt: serverTimestamp(), updatedAt: serverTimestamp(), auditId: log.id })
+      b.set(log, { at: serverTimestamp(), by: mail(who), action: 'delete', target: 'students/260001', summary: 't' })
+      return b.commit()
+    }
+    await assertFails(move('office'))
+    await assertSucceeds(move('admin'))
+  })
+  it('keep scans to office and admin, for a real student, unedited', async () => {
+    await assertSucceeds(put('office', '260001', { last: 1 }))
+    await assertSucceeds(file('office', 'f'))
+    await assertFails(file('office', 'f'))
+    await assertFails(file('office', 'g', { studentId: '269999' }))
+    await assertFails(file('accountant', 'g'))
+    for (const r of ['accountant', 'viewer']) await assertFails(getDocs(collection(as(r), 'studentFiles')))
+    await assertSucceeds(getDocs(collection(as('office'), 'studentFiles')))
   })
 })
 

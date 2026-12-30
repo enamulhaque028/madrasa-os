@@ -1,19 +1,27 @@
-import { useState, type FormEvent } from 'react'
+import { Fragment, useState, type FormEvent, type ReactNode } from 'react'
 import { SCHEMAS, type CollectionName, type Collections } from '@/domain/schemas'
 import { toEnDigits } from '@/domain/format'
 import { Field } from '@/ui/components'
 import { saveError } from '@/ui/saveError'
 import { isKey, useUi, type Key } from '@/ui/i18n'
 
-export type FieldSpec = { name: string; label: Key; type?: 'text' | 'tel' | 'email' | 'date' | 'number' | 'check' | 'select'; options?: { value: string; label: string; help?: string }[]; disabled?: boolean; full?: boolean }
+export type FieldSpec = { name: string; label: Key; type?: 'text' | 'tel' | 'email' | 'date' | 'number' | 'check' | 'select'; options?: { value: string; label: string; help?: string }[]; disabled?: boolean; full?: boolean
+  /** Heading shown above this field. */
+  section?: Key
+  required?: boolean
+  /** For a tick that stores text, such as the date it was ticked; unticked stores ''. */
+  tickValue?: string }
 type Values = Record<string, unknown>
 
 /** Draws a form from field specs and validates it with the record's own schema. */
-export function RecordForm<C extends CollectionName>({ collection, fields, initial, onSave, onCancel, check }: {
+export function RecordForm<C extends CollectionName>({ collection, fields, initial, onSave, onCancel, check, derive, children }: {
   collection: C; fields: FieldSpec[]; initial: Collections[C]; onSave: (data: Collections[C]) => Promise<void>; onCancel?: () => void
   check?: (data: Collections[C]) => Record<string, Key> | null
+  /** Other values to fill in when a field changes. */
+  derive?: (field: string, values: Values) => Values
+  children?: ReactNode
 }) {
-  const { t } = useUi()
+  const { t, date } = useUi()
   const [values, setValues] = useState<Values>({ ...initial })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [failure, setFailure] = useState<Key | null>(null)
@@ -47,19 +55,22 @@ export function RecordForm<C extends CollectionName>({ collection, fields, initi
 
   return (
     <form onSubmit={submit} noValidate>
+      {children}
       <div className="grid gap-4 sm:grid-cols-2">
         {fields.map((f) => {
-          const set = (v: unknown) => setValues((old) => ({ ...old, [f.name]: v }))
-          if (f.type === 'check') return <label key={f.name} className="flex min-h-[44px] cursor-pointer items-center gap-3 sm:col-span-2"><input type="checkbox" name={f.name} disabled={f.disabled} className="h-5 w-5 accent-[rgb(var(--brand))]" checked={!!values[f.name]} onChange={(e) => set(e.target.checked)} />{t(f.label)}</label>
+          const set = (v: unknown) => setValues((old) => { const now = { ...old, [f.name]: v }; return { ...now, ...derive?.(f.name, now) } })
+          const heading = f.section && <h2 className="mt-2 border-b border-line pb-2 text-lg font-bold first:mt-0 sm:col-span-2">{t(f.section)}</h2>
+          if (f.type === 'check') return <Fragment key={f.name}>{heading}<label className="flex min-h-[44px] cursor-pointer items-center gap-3 sm:col-span-2"><input type="checkbox" name={f.name} disabled={f.disabled} className="h-5 w-5 accent-[rgb(var(--brand))]" checked={!!values[f.name]} onChange={(e) => set(f.tickValue === undefined ? e.target.checked : e.target.checked ? f.tickValue : '')} />{t(f.label)}</label></Fragment>
+          // Browsers show dates in the computer's own order, often month first, so the date is also written out below.
           const picked = f.options?.find((o) => o.value === values[f.name])
           return (
-            <div key={f.name} className={f.full ? 'sm:col-span-2' : ''}>
-              <Field label={t(f.label)} error={say(errors[f.name])} hint={picked?.help}>
+            <Fragment key={f.name}>{heading}<div className={f.full ? 'sm:col-span-2' : ''}>
+              <Field label={t(f.label) + (f.required ? ' *' : '')} error={say(errors[f.name])} hint={picked?.help ?? (f.type === 'date' && values[f.name] ? date(String(values[f.name])) : undefined)}>
                 {(p) => f.options
                   ? <select {...p} name={f.name} disabled={f.disabled} className="input" value={String(values[f.name] ?? '')} onChange={(e) => set(e.target.value)}>{f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
                   : <input {...p} name={f.name} disabled={f.disabled} className="input" type={f.type === 'number' ? 'text' : (f.type ?? 'text')} inputMode={f.type === 'number' ? 'numeric' : undefined} value={String(values[f.name] ?? '')} onChange={(e) => set(e.target.value)} />}
               </Field>
-            </div>
+            </div></Fragment>
           )
         })}
       </div>

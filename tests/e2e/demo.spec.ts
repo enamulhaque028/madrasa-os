@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs'
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { expect, test, type Page } from '@playwright/test'
 
-const PAGES = ['/', '/students', '/id-cards', '/notices', '/fees', '/donations', '/expenses', '/reports',
+const PAGES = ['/', '/students', '/students/new', '/students/excel', '/students/260001', '/students/260001/edit', '/id-cards', '/notices', '/fees', '/donations', '/expenses', '/reports',
   ...['profile', 'sessions', 'classes', 'funds', 'expenseCategories', 'members', 'trash', 'audit'].map((t) => `/settings/${t}`)]
 const go = (page: Page, path: string) => page.evaluate((p) => { location.hash = p }, path)
 
@@ -25,7 +27,7 @@ for (const lang of ['bn', 'en'] as const) {
       const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
       expect(extra, `${path} is wider than the screen`).toBeLessThanOrEqual(0)
       if (lang === 'en') expect(await page.locator('nav').allInnerTexts().then((x) => x.join(''))).not.toMatch(/[ঀ-৿]/)
-      if (['/', '/students', '/fees', '/settings/members'].includes(path)) await page.screenshot({ path: `test-results/shots/${info.project.name}-${lang}-${path.replace(/\W+/g, '_')}.png`, fullPage: path === '/' })
+      if (['/', '/students', '/students/new', '/students/excel', '/students/260001', '/fees', '/settings/members'].includes(path)) await page.screenshot({ path: `test-results/shots/${info.project.name}-${lang}-${path.replace(/\W+/g, '_')}.png`, fullPage: path === '/' || path.startsWith('/students/') })
     }
   })
 }
@@ -107,14 +109,117 @@ test('deleted staff: no button for yourself, and the email points to the Trash',
   await expect(dialog.getByText('এই ইমেইল ট্র্যাশে আছে')).toBeVisible()
 })
 
-test('students can be searched and lead to the fee screen', async ({ page }) => {
+test('students can be searched and filtered, and Back keeps the list', async ({ page }) => {
   await go(page, '/students')
-  await page.getByRole('searchbox').fill('২৬০০০৫')
-  await expect(page.getByText('১ জন শিক্ষার্থী')).toBeVisible()
-  await page.getByRole('searchbox').fill('zzz')
+  await expect(page.getByText('১৫ জন শিক্ষার্থী')).toBeVisible()
+  const search = page.getByRole('searchbox')
+  for (const text of ['২৬০০০৫', 'usman', 'উসমান', '01700-000014']) {
+    await search.fill(text)
+    await expect(page.getByText('১ জন শিক্ষার্থী', { exact: true })).toBeVisible()
+  }
+  await page.getByRole('link', { name: /উসমান গনি/ }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('উসমান গনি')
+  await page.getByRole('button', { name: 'ফিরে যান' }).click()
+  await expect(search).toHaveValue('01700-000014')
+  await search.fill('zzz')
   await expect(page.getByText('কোনো শিক্ষার্থী পাওয়া যায়নি')).toBeVisible()
-  await page.getByRole('searchbox').fill('উসমান')
-  await page.getByRole('link', { name: '৳১১,০০০' }).filter({ visible: true }).click()
+  // Fast typing loses no letter, and a filter chosen at once after clearing does not bring the old text back.
+  await search.fill('')
+  await search.pressSequentially('muhammad abdullah')
+  await expect(search).toHaveValue('muhammad abdullah')
+  await page.evaluate(() => {
+    const set = (el: HTMLInputElement | HTMLSelectElement, v: string) => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')!.set!.call(el, v)
+      el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }))
+    }
+    set(document.querySelector<HTMLInputElement>('main input[type=search]')!, '')
+    set(document.querySelectorAll<HTMLSelectElement>('main select')[1]!, 'left')
+  })
+  await expect(search).toHaveValue('')
+  await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(1)
+  await page.getByLabel('দেখান').selectOption('residential')
+  await page.getByLabel('শ্রেণি').selectOption({ label: 'মিযান' })
+  await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(2)
+})
+
+test('a student can be added with a photo, edited, deleted and restored', async ({ page }, info) => {
+  const main = page.getByRole('main')
+  await go(page, '/students')
+  await page.getByRole('link', { name: 'নতুন শিক্ষার্থী' }).click()
+  await page.getByRole('button', { name: 'সংরক্ষণ' }).click()
+  await expect(page.getByLabel('নাম (বাংলা)')).toBeFocused()
+  await page.locator('input[type=file]').setInputFiles({ name: 'face.png', mimeType: 'image/png', buffer: await page.screenshot() })
+  await expect(page.getByRole('img', { name: 'ছবি' })).toBeVisible()
+  await page.getByLabel('নাম (বাংলা)').fill('ওমর ফারুক')
+  await page.getByLabel('পিতার নাম').fill('আব্দুল করিম')
+  await page.getByLabel('মোবাইল নম্বর').fill('১২৩')
+  await page.getByLabel('শ্রেণি').selectOption({ label: 'নূরানী' })
+  // The next free roll is filled in; one already in use is refused.
+  await expect(page.getByLabel('রোল')).toHaveValue('4')
+  await page.getByLabel('জন্ম তারিখ').fill('2015-05-01')
+  await expect(page.getByText('১ মে ২০১৫')).toBeVisible()
+  await page.getByRole('button', { name: 'সংরক্ষণ' }).click()
+  await expect(page.getByText('১১ সংখ্যার মোবাইল নম্বর')).toBeVisible()
+  await page.getByLabel('মোবাইল নম্বর').fill('+৮৮ ০১৭০০-০০০০৯৯')
+  await page.getByLabel('রোল').fill('১')
+  await page.getByRole('button', { name: 'সংরক্ষণ' }).click()
+  await expect(page.getByText('এই রোল অন্য শিক্ষার্থীর আছে')).toBeVisible()
+  await page.getByLabel('রোল').fill('৪')
+  await page.getByLabel('এই তথ্য রাখতে অভিভাবক সম্মতি দিয়েছেন').check()
+  await page.getByRole('button', { name: 'সংরক্ষণ' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('ওমর ফারুক')
+  await expect(main.getByText(/^আইডি ২৬০০১৭|^আইডি ২৭০০০১/)).toBeVisible()
+  await expect(main.getByRole('link', { name: '০১৭০০-০০০০৯৯' })).toBeVisible()
+  await expect(main.getByText('অভিভাবকের সম্মতি নেই')).toHaveCount(0)
+  await expect(main.getByRole('img', { name: 'ছবি' })).toHaveJSProperty('naturalWidth', 450)
+  await page.screenshot({ path: `test-results/shots/${info.project.name}-profile-photo.png`, fullPage: true })
+
+  await main.getByRole('link', { name: 'সম্পাদনা' }).click()
+  await expect(page.getByLabel('নাম (বাংলা)')).toHaveValue('ওমর ফারুক')
+  await page.getByLabel('ঠিকানা').fill('নতুন ঠিকানা')
+  await page.getByRole('button', { name: 'সংরক্ষণ' }).click()
+  await expect(main.getByText('নতুন ঠিকানা')).toBeVisible()
+  await expect(main.getByRole('img', { name: 'ছবি' })).toHaveJSProperty('naturalWidth', 450)
+
+  await main.getByRole('button', { name: 'ডিলিট' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'ডিলিট' }).click()
+  await expect(page.getByText('১৫ জন শিক্ষার্থী')).toBeVisible()
+  await go(page, '/settings/trash')
+  await page.getByRole('button', { name: /ফেরত আনুন: ওমর ফারুক/ }).click()
+  await go(page, '/students')
+  await expect(page.getByText('১৬ জন শিক্ষার্থী')).toBeVisible()
+})
+
+test('documents: add a picture and a PDF, refuse other files, delete and restore', async ({ page }) => {
+  await go(page, '/students/260001')
+  const input = page.locator('input[type=file]')
+  await input.setInputFiles({ name: 'জন্ম নিবন্ধন.png', mimeType: 'image/png', buffer: await page.screenshot() })
+  await page.getByRole('button', { name: 'জন্ম নিবন্ধন', exact: true }).click()
+  await expect(page.getByRole('dialog').getByRole('img')).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('link', { name: 'ডাউনলোড' })).toHaveAttribute('download', 'জন্ম নিবন্ধন.jpg')
+  await page.keyboard.press('Escape')
+  await input.setInputFiles({ name: 'form.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') })
+  await expect(page.getByRole('button', { name: 'form', exact: true })).toBeVisible()
+  await input.setInputFiles({ name: 'big.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(800 * 1024) })
+  await expect(page.getByText('সর্বোচ্চ ৭০০ KB')).toBeVisible()
+  await input.setInputFiles({ name: 'x.txt', mimeType: 'text/plain', buffer: Buffer.from('x') })
+  await expect(page.getByText('ছবি অথবা PDF দিন')).toBeVisible()
+  await page.getByRole('button', { name: 'ডিলিট: form' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'ডিলিট' }).click()
+  await expect(page.getByRole('button', { name: 'form', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'ফেরত আনুন: form' }).click()
+  await expect(page.getByRole('button', { name: 'form', exact: true })).toBeVisible()
+})
+
+test('a class with students cannot be deleted', async ({ page }) => {
+  await go(page, '/settings/classes')
+  await page.getByRole('button', { name: 'ডিলিট: মিযান' }).click()
+  await expect(page.getByRole('dialog')).toContainText('এখানে শিক্ষার্থী আছে')
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'ডিলিট' })).toHaveCount(0)
+})
+
+test('choosing fees updates the total', async ({ page }) => {
+  await go(page, '/fees?student=260005')
   await expect(page.getByText('মোট', { exact: true }).locator('+ p')).toHaveText('৳১১,০০০')
   await page.getByText('দ্বিতীয় সাময়িক পরীক্ষার ফি').click()
   await expect(page.getByText('মোট', { exact: true }).locator('+ p')).toHaveText('৳১০,৫০০')
@@ -134,4 +239,53 @@ test('language and theme choices are remembered', async ({ page }) => {
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expect(page.getByRole('button', { name: 'View the demo' })).toBeVisible()
+})
+
+test('students go to Excel and come from Excel', async ({ page }, info) => {
+  const main = page.getByRole('main')
+  const file = page.locator('input[type=file]')
+  const saved = async (click: () => Promise<void>, as: string) => {
+    const [d] = await Promise.all([page.waitForEvent('download'), click()])
+    const path = `test-results/shots/${info.project.name}-${as}.xlsx`
+    await d.saveAs(path)
+    return path
+  }
+  await go(page, '/students')
+  await main.getByRole('link', { name: 'এক্সেল' }).click()
+
+  // A downloaded list is understood when it comes back: everyone is recognised.
+  const list = await saved(() => main.getByRole('button', { name: 'ডাউনলোড' }).click(), 'list')
+  await file.setInputFiles(list)
+  await expect(main.getByText('১৫ জন আগে থেকেই আছে')).toBeVisible()
+  await expect(main.getByText('ভুল আছে')).toHaveCount(0)
+
+  // The empty sheet, filled in as Excel would: 9 good rows (more than one commit) and one with mistakes.
+  await page.reload()
+  await page.getByRole('button', { name: 'নমুনা দেখুন' }).click()
+  await go(page, '/students/excel')
+  const empty = await saved(() => main.getByRole('button', { name: 'খালি শিট' }).click(), 'empty')
+  const zip = unzipSync(new Uint8Array(readFileSync(empty)))
+  const SHEET = 'xl/worksheets/sheet1.xml'
+  const cell = (at: string, v: string) => `<c r="${at}" t="inlineStr"><is><t>${v}</t></is></c>`
+  const line = (r: number, name: string, phone: string) => `<row r="${r}">${cell(`A${r}`, name)}${cell(`C${r}`, 'আব্দুল করিম')}<c r="F${r}"><v>${phone}</v></c>${cell(`G${r}`, 'নূরানী')}</row>`
+  const rows = Array.from({ length: 9 }, (_, i) => line(i + 2, `ছাত্র ${i + 1}`, `17000001${10 + i}`)).join('') + line(11, 'ভুল নম্বর', '123')
+  const fill = (x: string) => zipSync({ ...zip, [SHEET]: strToU8(strFromU8(zip[SHEET]!).replace('</sheetData>', `${x}</sheetData>`)) })
+  const book = (x: string) => ({ name: 'students.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(fill(x)) })
+  await file.setInputFiles(book(rows))
+  await expect(main.getByText('সারি ১১ · ভুল নম্বর')).toBeVisible()
+  await expect(main.getByText('নূরানী · রোল ১২')).toBeVisible()
+  await page.screenshot({ path: `test-results/shots/${info.project.name}-excel-check.png`, fullPage: true })
+  await main.getByRole('button', { name: '৯ জনকে যোগ করুন' }).click()
+  await expect(page.getByText('৯ জন শিক্ষার্থী যোগ হয়েছে')).toBeVisible()
+  await expect(main.getByText('৯ জন আগে থেকেই আছে')).toBeVisible()
+  // The corrected file adds only the one that was wrong.
+  await file.setInputFiles(book(rows.replace('<v>123</v>', '<v>1700000130</v>')))
+  await main.getByRole('button', { name: '১ জনকে যোগ করুন' }).click()
+  await expect(page.getByText('২৫ জন শিক্ষার্থী')).toBeVisible()
+
+  await go(page, '/students/excel')
+  await file.setInputFiles({ name: 'x.xlsx', mimeType: 'text/plain', buffer: Buffer.from('not excel') })
+  await expect(page.getByRole('alert')).toContainText('ফাইলটি পড়া যায়নি')
+  await file.setInputFiles(book(''))
+  await expect(page.getByRole('alert')).toContainText('কোনো শিক্ষার্থী নেই')
 })

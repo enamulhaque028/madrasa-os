@@ -4,7 +4,8 @@ import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/
 import { doc, setDoc, type Firestore } from 'firebase/firestore'
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest'
 import { createSource } from '@/data/firebase'
-import type { DataSource } from '@/data/source'
+import { ChangedError, STUDENTS_AT_ONCE, type DataSource } from '@/data/source'
+import type { Student, WithId } from '@/domain/schemas'
 
 let env: RulesTestEnvironment
 let admin: DataSource
@@ -49,4 +50,63 @@ it('moves a record to the Trash and brings it back unchanged', async () => {
   await admin.setTrashed('funds', id, false, data.name)
   expect(await rows(admin)).toEqual([{ ...data, id }])
   expect((await admin.recentAudit(10)).map((l) => l.action)).toEqual(['restore', 'delete', 'create'])
+})
+
+const student: Student = {
+  nameBn: 'মুহাম্মদ', nameEn: '', birthDate: '', bloodGroup: '', fatherName: 'খ', motherName: '', guardianName: '', phone: '01700000010', address: '', classId: 'c1',
+  sessionId: 's1', roll: 1, residential: true, admittedOn: '2026-03-28', leftOn: '', consentOn: '', thumb: '',
+}
+/** Watches until `ok` is satisfied. */
+const until = (s: DataSource, ok: (r: WithId<Student>[]) => boolean) => new Promise<WithId<Student>[]>((done, no) => {
+  const stop = s.watch('students', (r) => { if (ok(r)) { done(r); setTimeout(() => stop()) } }, no)
+})
+
+it('gives every new student a different number, even when staff save at the same moment', async () => {
+  const other = open('admin')
+  const ids = await Promise.all([admin, other, admin, other, admin, other].map((s) => s.saveStudent(null, student)))
+  expect(new Set(ids).size).toBe(6)
+  expect(ids.map((i) => i.slice(2)).sort()).toEqual(['0001', '0002', '0003', '0004', '0005', '0006'])
+})
+it('refuses to overwrite a newer version, and keeps the photo unless told', async () => {
+  const id = await admin.saveStudent(null, student, { photo: 'data:image/jpeg;base64,x' })
+  const [first] = await until(admin, (r) => r.length === 1)
+  await admin.saveStudent(id, { ...student, roll: 2 }, { seen: first!.updatedAt })
+  await expect(admin.saveStudent(id, { ...student, roll: 3 }, { seen: first!.updatedAt })).rejects.toBeInstanceOf(ChangedError)
+  expect((await until(viewer, (r) => r.length === 1))[0]!.roll).toBe(2)
+  expect(await viewer.studentPhoto(id)).toBe('data:image/jpeg;base64,x')
+})
+it('loads every student even when this computer holds only some of them', async () => {
+  const ids: string[] = []
+  for (let i = 0; i < 3; i++) ids.push(await admin.saveStudent(null, { ...student, roll: i + 1 }))
+  const db = env.authenticatedContext('partial', { email: 'viewer@example.com', email_verified: true }).firestore() as unknown as Firestore
+  const { onSnapshot } = await import('firebase/firestore')
+  // Holding one record open leaves an incomplete copy, with the newest change in it.
+  const release = await new Promise<() => void>((ok) => { const stop = onSnapshot(doc(db, 'students', ids[2]!), () => ok(stop)) })
+  const seen: number[] = []
+  const stop = createSource(db, 'viewer@example.com').watch('students', (r) => seen.push(r.length), () => {})
+  await expect.poll(() => seen.at(-1), { timeout: 5000 }).toBe(3)
+  expect(seen[0]).toBeLessThan(3)
+  await admin.saveStudent(null, { ...student, roll: 4 })
+  await expect.poll(() => seen.at(-1), { timeout: 5000 }).toBe(4)
+  stop(); release()
+})
+it('keeps a scan with its student, in and out of the Trash', async () => {
+  const studentId = await admin.saveStudent(null, student)
+  await admin.addStudentFile({ studentId, name: 'জন্ম নিবন্ধন', data: 'data:image/jpeg;base64,x' })
+  const [file] = await admin.studentFiles(studentId)
+  await admin.setTrashed('studentFiles', file!.id, true, file!.name)
+  expect((await admin.studentFiles(studentId))[0]!.deletedAt).toBeInstanceOf(Date)
+  await admin.setTrashed('studentFiles', file!.id, false, file!.name)
+  expect((await admin.studentFiles(studentId))[0]).toMatchObject({ name: 'জন্ম নিবন্ধন', deletedAt: undefined })
+  await expect(viewer.studentFiles(studentId)).rejects.toMatchObject({ code: 'permission-denied' })
+})
+
+it('adds many students together, numbered in order, beside other staff', async () => {
+  const many = Array.from({ length: STUDENTS_AT_ONCE }, (_, i) => ({ ...student, roll: i + 1 }))
+  const [a, b, one] = await Promise.all([admin.addStudents(many), open('admin').addStudents(many), admin.saveStudent(null, student)])
+  const all = [...a, ...b, one]
+  expect(new Set(all).size).toBe(many.length * 2 + 1)
+  expect(a.map(Number)).toEqual(a.map((_, i) => Number(a[0]) + i))
+  expect((await admin.recentAudit(50)).map((l) => l.target).sort()).toEqual(all.map((id) => `students/${id}`).sort())
+  await expect(viewer.addStudents([student])).rejects.toMatchObject({ code: 'permission-denied' })
 })

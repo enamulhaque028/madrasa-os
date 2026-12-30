@@ -7,21 +7,25 @@ import { useToast } from '@/ui/toast'
 import { useUi, type Key } from '@/ui/i18n'
 import { saveError } from '@/ui/saveError'
 
-type Target = { collection: Trashable; id: string; name: string }
+type Target = { collection: Trashable | 'studentFiles'; id: string; name: string }
 
 /** Asks first, then moves the record to the Trash. Money records never use this: they are cancelled. */
-export function DeleteDialog({ target, onClose }: { target: Target; onClose: () => void }) {
+export function DeleteDialog({ target, onClose, onDone }: { target: Target; onClose: () => void; onDone?: () => void }) {
   const { t } = useUi()
   const { source } = useSession()
   const toast = useToast()
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<Key | null>(null)
+  const { rows: students } = useRows('students')
+  const key = target.collection === 'classes' ? 'classId' : target.collection === 'sessions' ? 'sessionId' : null
+  const inUse = !!key && !!students?.some((s) => s[key] === target.id)
   const confirm = async () => {
     setBusy(true)
     setFailure(null)
     try {
       await source.setTrashed(target.collection, target.id, true, target.name)
       toast(t('trash.done'))
+      onDone?.()
       onClose()
     } catch (err) {
       setFailure(saveError(err))
@@ -31,35 +35,35 @@ export function DeleteDialog({ target, onClose }: { target: Target; onClose: () 
   return (
     <Modal title={t('trash.ask')} onClose={onClose}>
       <p className="break-words text-lg font-bold">{target.name}</p>
-      <p className="mt-1 text-soft">{t(target.collection === 'members' ? 'trash.askMember' : 'trash.askHelp')}</p>
+      <p className="mt-1 text-soft">{t(inUse ? 'set.inUse' : target.collection === 'members' ? 'trash.askMember' : 'trash.askHelp')}</p>
       {failure && <p role="alert" className="mt-4 rounded-xl bg-bad-tint px-4 py-3 font-semibold text-bad">{t(failure)}</p>}
       <div className="mt-6 flex justify-end gap-2">
-        <button type="button" className="btn-quiet" onClick={onClose}>{t('ui.cancel')}</button>
-        <button type="button" className="btn-bad" disabled={busy} onClick={confirm}><Trash2 size={18} aria-hidden />{t('ui.delete')}</button>
+        <button type="button" className="btn-quiet" onClick={onClose}>{t(inUse ? 'ui.close' : 'ui.cancel')}</button>
+        {!inUse && <button type="button" className="btn-bad" disabled={busy || (!!key && !students)} onClick={confirm}><Trash2 size={18} aria-hidden />{t('ui.delete')}</button>}
       </div>
     </Modal>
   )
 }
 
 export function Trash() {
-  const { t, lang } = useUi()
+  const { t, d, lang } = useUi()
   const { source } = useSession()
   const toast = useToast()
   const [busy, setBusy] = useState<string | null>(null)
   const lists = {
     sessions: useRows('sessions', 'trash'), classes: useRows('classes', 'trash'), funds: useRows('funds', 'trash'),
-    expenseCategories: useRows('expenseCategories', 'trash'), members: useRows('members', 'trash'),
+    expenseCategories: useRows('expenseCategories', 'trash'), members: useRows('members', 'trash'), students: useRows('students', 'trash'),
   } satisfies Record<Trashable, unknown>
   const all = Object.values(lists)
   if (all.some((l) => l.error)) return <Empty title={t('err.load')} />
   if (all.some((l) => !l.rows)) return <Loading />
   const rows = (Object.keys(lists) as Trashable[])
-    .flatMap((collection) => lists[collection].rows!.map((r) => ({ collection, id: r.id, name: r.name, at: r.deletedAt! })))
+    .flatMap((collection) => lists[collection].rows!.map((r) => ({ collection, id: r.id, name: 'name' in r ? r.name : `${r.nameBn} (${d(r.id)})`, at: r.deletedAt! })))
     .sort((a, b) => b.at.getTime() - a.at.getTime())
   if (!rows.length) return <Empty title={t('trash.empty')} />
 
   const when = new Intl.DateTimeFormat(lang === 'bn' ? 'bn-BD' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Dhaka' })
-  const restore = async (r: Target) => {
+  const restore = async (r: Target & { collection: Trashable }) => {
     setBusy(r.id)
     try {
       await source.setTrashed(r.collection, r.id, false, r.name)

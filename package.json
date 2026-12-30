@@ -19,6 +19,7 @@
   "dependencies": {
     "@fontsource/hind-siliguri": "^6.0.0",
     "@fontsource/noto-serif-bengali": "^6.0.0",
+    "fflate": "^0.8.4",
     "firebase": "^13.5.1",
     "lucide-react": "^1.97.0",
     "react": "^19.3.1",

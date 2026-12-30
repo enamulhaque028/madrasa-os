@@ -88,7 +88,7 @@ export function Shell() {
         {PHONE_TABS.map((p) => ALL_ITEMS.find((i) => i.path === p)!).map((i) => (
           <NavLink key={i.path} to={i.path} end={i.path === '/'} className={({ isActive }) => `flex min-h-[60px] flex-col items-center justify-center gap-0.5 px-1 text-center text-[12px] font-semibold leading-tight ${isActive ? 'text-brand' : 'text-soft'}`}><i.icon size={21} aria-hidden />{t(i.short ?? i.label)}</NavLink>
         ))}
-        <button type="button" onClick={() => setMore(true)} aria-haspopup="dialog" className={`flex min-h-[60px] flex-col items-center justify-center gap-0.5 text-[12px] font-semibold ${PHONE_TABS.includes(pathname) ? 'text-soft' : 'text-brand'}`}><Menu size={21} aria-hidden />{t('nav.more')}</button>
+        <button type="button" onClick={() => setMore(true)} aria-haspopup="dialog" className={`flex min-h-[60px] flex-col items-center justify-center gap-0.5 text-[12px] font-semibold ${PHONE_TABS.some((p) => pathname === p || (p !== '/' && pathname.startsWith(`${p}/`))) ? 'text-soft' : 'text-brand'}`}><Menu size={21} aria-hidden />{t('nav.more')}</button>
       </nav>
       {more && (
         <Modal title={t('nav.more')} onClose={() => setMore(false)}>

@@ -7,7 +7,7 @@ Last updated: 2026-12-30. Scope and reasons are in [PLAN.md](PLAN.md).
 | Phase | Status | Done |
 |---|---|---|
 | 1. Foundation | 🔄 Working with the live database; publishing waits for the owner | 14 of 15 |
-| 2. Students and ID cards | ⬜ | 0 of 9 |
+| 2. Students and ID cards | 🔄 Student records and Excel built; promotion and ID cards next | 5 of 9 |
 | 3. Fees | ⬜ | 0 of 9 |
 | 4. Donations, income and expenses | ⬜ | 0 of 8 |
 | 5. Notices and dashboard | ⬜ | 0 of 4 |
@@ -20,7 +20,7 @@ the finished product. **Agents: when the product is ready to deliver, remind the
 
 | No. | Temporary now | Replace with | Status |
 |---|---|---|---|
-| D1 | Firebase runs on the developer's own Google account | The madrasa's Google account: move ownership, change the first admin and the contact email | ⬜ |
+| D1 | Firebase runs on the developer's own Google account | The real Google account, which the owner gives at the end: move ownership, change the first admin and the contact email | ⬜ |
 | D2 | Sample name, logo, address and signature on ID cards and receipts | The madrasa's real details | ⬜ |
 | D3 | Sample classes, sessions, fee rates, funds and staff | The real set-up | ⬜ |
 | D4 | Our own ID card, receipt and notice designs | Designs matched to the madrasa's current papers, if wanted | ⬜ |
@@ -50,12 +50,12 @@ the finished product. **Agents: when the product is ready to deliver, remind the
 
 | No. | Task | Status |
 |---|---|---|
-| 2.1 | Student records and database rules | ⬜ |
-| 2.2 | Add and edit a student, with guardian and consent; admin delete and restore | ⬜ |
-| 2.3 | Photo and document upload, compressed | ⬜ |
-| 2.4 | List, search, filters and profile page | ⬜ |
-| 2.5 | Excel import with error check, and export | ⬜ |
-| 2.6 | Promote to the next session; mark as left | ⬜ |
+| 2.1 | Student records and database rules | ✅ |
+| 2.2 | Add and edit a student, with guardian and consent; admin delete and restore | ✅ |
+| 2.3 | Photo and document upload, compressed | ✅ |
+| 2.4 | List, search, filters and profile page | ✅ |
+| 2.5 | Excel import with error check, and export | ✅ |
+| 2.6 | Promote a class to the next session (marking one student as left is done) | ⬜ |
 | 2.7 | ID card design, front and back, with QR code | ⬜ |
 | 2.8 | Print and PDF: one card, or a class on A4 | ⬜ |
 | 2.9 | Tests, documents and owner review | ⬜ |
