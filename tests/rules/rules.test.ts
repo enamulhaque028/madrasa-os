@@ -79,6 +79,15 @@ describe('set-up data', () => {
     await assertSucceeds(save(db, 'admin', 'expenseCategories', 'x', { name: 'c', active: true }))
     await assertSucceeds(save(db, 'admin', 'settings', 'profile', { nameBn: 'ম', nameEn: '', addressBn: '', phone: '', email: '', established: '', registrationNo: '' }))
   })
+  it('takes a small logo and signature in the profile, and nothing else', async () => {
+    const profile = { nameBn: 'ম', nameEn: '', addressBn: '', phone: '', email: '', established: '', registrationNo: '' }
+    const put = (more: object, who = 'admin') => save(as(who), who, 'settings', 'profile', { ...profile, ...more })
+    await assertSucceeds(put({ logo: 'data:image/jpeg;base64,x', signature: '' }))
+    await assertFails(put({ logo: 'x'.repeat(60001) }))
+    await assertFails(put({ signature: 5 }))
+    await assertFails(put({ stamp: 'x' }))
+    await assertFails(put({ logo: 'x' }, 'office'))
+  })
   it('is never deleted', () => assertFails(deleteDoc(doc(as('admin'), 'funds', 'f1'))))
 })
 

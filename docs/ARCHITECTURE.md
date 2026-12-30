@@ -43,6 +43,15 @@ the rows with the same schema as the form. Import only adds: a student with the 
 an interrupted or corrected file can be given again. `addStudents` saves 8 per commit because the rules may look at only 20
 other records per commit. Other lists should reuse `makeExcel`.
 
+**Next class.** `features/students/Promote.tsx` changes class, session and roll through `updateStudents`, 8 per commit, all or
+none, refused with `ChangedError` like a single edit. Moved students leave the list, so an interrupted run can simply be repeated.
+`useInParts` saves any long list in parts and shows the progress.
+
+**ID cards.** `features/id-cards/Card.tsx` is sized in millimetres (85.6 x 54) with fixed colours. Printing puts the pages in
+`.print-root` on `body`, outside the app; the print rules in `ui/theme.css` hide everything else and give A4 without margins,
+five students a page, front and back side by side to cut and fold. PDF is the browser's own Save as PDF, which keeps Bangla
+text sharp. The QR code holds only the student number. Print other full pages the same way.
+
 **Large collections.** `watchChanges` in `data/firebase.ts` starts from the copy on the computer, downloads only records
 whose `updatedAt` is newer, then compares the server's count with its own and reloads everything if they differ. Use it for
 any collection that grows into the hundreds. Pictures are shrunk in the browser (`ui/image.ts`): a record holds 1 MB at most.
@@ -51,7 +60,7 @@ any collection that grows into the hundreds. Pictures are shrunk in the browser 
 
 | Path | Fields | Write |
 |---|---|---|
-| `settings/profile` | names, address, phone, email, year, registration | admin |
+| `settings/profile` | names, address, phone, email, year, registration, logo, signature | admin |
 | `sessions/{id}` | name, startsOn, endsOn, active | admin |
 | `classes/{id}` | name, department, order, active | admin |
 | `funds/{id}` | name, restricted, active | admin |

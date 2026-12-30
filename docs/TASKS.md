@@ -7,7 +7,7 @@ Last updated: 2026-12-31. Scope and reasons are in [PLAN.md](PLAN.md).
 | Phase | Status | Done |
 |---|---|---|
 | 1. Foundation | ✅ Online, with the live database | 15 of 15 |
-| 2. Students and ID cards | 🔄 Student records and Excel built; promotion and ID cards next | 5 of 9 |
+| 2. Students and ID cards | ⏳ Built and tested; waiting for the owner's review | 8 of 9 |
 | 3. Fees | ⬜ | 0 of 9 |
 | 4. Donations, income and expenses | ⬜ | 0 of 8 |
 | 5. Notices and dashboard | ⬜ | 0 of 4 |
@@ -55,10 +55,10 @@ the finished product. **Agents: when the product is ready to deliver, remind the
 | 2.3 | Photo and document upload, compressed | ✅ |
 | 2.4 | List, search, filters and profile page | ✅ |
 | 2.5 | Excel import with error check, and export | ✅ |
-| 2.6 | Promote a class to the next session (marking one student as left is done) | ⬜ |
-| 2.7 | ID card design, front and back, with QR code | ⬜ |
-| 2.8 | Print and PDF: one card, or a class on A4 | ⬜ |
-| 2.9 | Tests, documents and owner review | ⬜ |
+| 2.6 | Promote a class to the next session (also: same class again, or finished and leaving) | ✅ |
+| 2.7 | ID card design, front and back, with QR code; logo and signature in Settings | ✅ |
+| 2.8 | Print and PDF: one card, or a class on A4 | ✅ |
+| 2.9 | Tests and documents (done), owner review | ⏳ |
 
 ## Phase 3: Fees
 

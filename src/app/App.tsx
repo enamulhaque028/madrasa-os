@@ -11,6 +11,8 @@ import { Settings } from '@/features/settings/Settings'
 import { ComingSoon } from '@/features/soon/ComingSoon'
 import { StudentEditor } from '@/features/students/StudentEditor'
 import { StudentProfile } from '@/features/students/StudentProfile'
+import { IdCards } from '@/features/id-cards/IdCards'
+import { Promote } from '@/features/students/Promote'
 import { StudentsExcel } from '@/features/students/StudentsExcel'
 import { Students } from '@/features/students/Students'
 import { Loading, ToastHost } from '@/ui/components'
@@ -73,6 +75,8 @@ function Screens({ demo }: { demo: boolean }) {
           <Route index element={<Dashboard />} />
           <Route path="students" element={<Students />} />
           <Route path="students/new" element={<StudentEditor />} />
+          <Route path="students/promote" element={<Promote />} />
+          <Route path="id-cards" element={<IdCards />} />
           <Route path="students/excel" element={<StudentsExcel />} />
           <Route path="students/:id" element={<StudentProfile />} />
           <Route path="students/:id/edit" element={<StudentEditor />} />

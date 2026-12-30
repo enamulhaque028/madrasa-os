@@ -82,6 +82,12 @@ export function createSource(db: Firestore, email: string): DataSource {
     if (photo !== undefined) tx.set(doc(db, 'studentPhotos', key), { data: photo, auditId: log.id })
     tx.set(log, entry(action, `students/${key}`, `${data.nameBn} (${key})`))
   }
+  /** Saves changed students in one commit, unless someone saved a newer version of any of them. */
+  const change = (list: { id: string; data: Student; seen?: Date; photo?: string }[]) => runTransaction(db, async (tx) => {
+    const now = await Promise.all(list.map((s) => tx.get(doc(db, 'students', s.id))))
+    if (now.some((snap, i) => !snap.exists() || dateOf(snap.get('updatedAt'))?.getTime() !== list[i]!.seen?.getTime())) throw new ChangedError()
+    for (const s of list) write(tx, s.id, s.data, s.photo, 'update')
+  })
   /** Gives each new student the next free number and saves them in one commit. */
   const create = async (list: { data: Student; photo?: string }[]): Promise<string[]> => {
     const yy = todayInDhaka().slice(2, 4)
@@ -140,14 +146,15 @@ export function createSource(db: Firestore, email: string): DataSource {
       const clean = studentSchema.parse(data)
       refuseOffline()
       if (id) {
-        await runTransaction(db, async (tx) => {
-          const now = await tx.get(doc(db, 'students', id))
-          if (!now.exists() || dateOf(now.get('updatedAt'))?.getTime() !== seen?.getTime()) throw new ChangedError()
-          write(tx, id, clean, photo, 'update')
-        })
+        await change([{ id, data: clean, seen, photo }])
         return id
       }
       return (await create([{ data: clean, photo }]))[0]!
+    },
+    async updateStudents(list) {
+      const clean = list.map((s) => ({ ...s, data: studentSchema.parse(s.data) }))
+      refuseOffline()
+      await change(clean)
     },
     async addStudents(list) {
       const clean = list.map((data) => ({ data: studentSchema.parse(data) }))

@@ -20,3 +20,6 @@
 | 2026-12-30 | Tailwind CSS 3 | Version 4 needs a newer browser than Chrome 109 (Windows 7). |
 | 2026-12-30 | Own small form component instead of React Hook Form | One component driven by field lists covers these forms; one dependency fewer. |
 | 2026-12-30 | Emulator through `npx firebase-tools@14` | The newest version needs Java 25; this one runs on 17. Outside `package.json` because it adds over 500 packages. |
+| 2026-12-31 | ID card front and back side by side, folded | An ordinary printer is enough; two-sided printing shifts by a few millimetres. |
+| 2026-12-31 | PDF through the browser's Save as PDF | Correct Bangla letters, sharp text, exact size and no extra library. |
+| 2026-12-31 | QR code holds only the student number, made with `uqr` | A lost card's code gives nothing away. Small, MIT, no dependencies. |

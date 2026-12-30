@@ -29,6 +29,8 @@ export interface DataSource {
   saveStudent(id: string | null, data: Student, options?: { photo?: string; seen?: Date }): Promise<string>
   /** Adds up to STUDENTS_AT_ONCE new students together: all are saved or none. Returns their numbers. */
   addStudents(list: Student[]): Promise<string[]>
+  /** Changes up to STUDENTS_AT_ONCE students together: all or none. `seen` as in saveStudent. */
+  updateStudents(list: { id: string; data: Student; seen?: Date }[]): Promise<void>
   studentPhoto(id: string): Promise<string>
   /** Includes files in the Trash. Office and admin only. */
   studentFiles(studentId: string): Promise<WithId<StudentFile>[]>

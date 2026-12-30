@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { Navigate, NavLink, useParams } from 'react-router-dom'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Image as ImageIcon, Pencil, Plus, Trash2 } from 'lucide-react'
 import { ROLES } from '@/domain/roles'
 import type { AuditEntry, Collections, Profile, Trashable, WithId } from '@/domain/schemas'
 import { useRows, useSession } from '@/app/session'
 import { Empty, Loading, Modal, PageHeader, Tag } from '@/ui/components'
+import { pictureData } from '@/ui/image'
 import { useToast } from '@/ui/toast'
 import { isKey, useUi, type Key } from '@/ui/i18n'
 import { RecordForm, type FieldSpec } from './RecordForm'
@@ -41,12 +42,13 @@ export function Settings() {
   )
 }
 
-const EMPTY_PROFILE: Profile = { nameBn: '', nameEn: '', addressBn: '', phone: '', email: '', established: '', registrationNo: '' }
+const EMPTY_PROFILE: Profile = { nameBn: '', nameEn: '', addressBn: '', phone: '', email: '', established: '', registrationNo: '', logo: '', signature: '' }
 function ProfileForm() {
   const { source, can } = useSession()
   const { t } = useUi()
   const toast = useToast()
   const { rows, error } = useRows('settings')
+  const [pictures, setPictures] = useState<Partial<Pick<Profile, 'logo' | 'signature'>>>({})
   if (error) return <Empty title={t('err.load')} />
   if (!rows) return <Loading />
   const off = !can('settings.write')
@@ -56,7 +58,37 @@ function ProfileForm() {
   ]
   const { id: _id, ...profile } = rows[0] ?? { ...EMPTY_PROFILE, id: '' }
   if (off) return <dl className="grid gap-4 p-5 sm:grid-cols-2">{fields.map((f) => <div key={f.name}><dt className="text-sm text-soft">{t(f.label)}</dt><dd className="font-semibold">{profile[f.name as keyof Profile] || '-'}</dd></div>)}</dl>
-  return <div className="p-5"><RecordForm collection="settings" fields={fields} initial={profile} onSave={async (data) => { await source.save('settings', 'profile', data, data.nameBn); toast(t('ui.saved')) }} /></div>
+  return <div className="p-5"><RecordForm collection="settings" fields={fields} initial={profile} onSave={async (data) => { await source.save('settings', 'profile', { ...data, ...pictures }, data.nameBn); toast(t('ui.saved')) }}>
+    <div className="mb-6 grid gap-5 sm:grid-cols-2">
+      <PictureField label="f.logo" value={pictures.logo ?? profile.logo} size={[360, 360, 50_000]} onPick={(logo) => setPictures((p) => ({ ...p, logo }))} />
+      <PictureField label="f.signature" value={pictures.signature ?? profile.signature} size={[480, 200, 30_000]} onPick={(signature) => setPictures((p) => ({ ...p, signature }))} />
+    </div>
+  </RecordForm></div>
+}
+
+/** A small picture printed on ID cards. It is saved with the form. */
+function PictureField({ label, value, size, onPick }: { label: Key; value: string; size: [number, number, number]; onPick: (data: string) => void }) {
+  const { t } = useUi()
+  const [failed, setFailed] = useState(false)
+  const choose = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    await pictureData(file, ...size).then((data) => { onPick(data); setFailed(false) }, () => setFailed(true))
+  }
+  return (
+    <div>
+      <p className="mb-1 text-sm font-semibold">{t(label)}</p>
+      <div className="flex items-center gap-3">
+        <span className="grid h-20 w-28 shrink-0 place-items-center overflow-hidden rounded-xl border border-line bg-white text-[#7b8a83]">{value ? <img src={value} alt={t(label)} className="h-20 w-28 object-contain p-1" /> : <ImageIcon aria-hidden />}</span>
+        <div className="flex flex-col items-start gap-1">
+          <label className="btn-quiet cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand">{t(value ? 'stu.photoChange' : 'stu.photoAdd')}<input type="file" accept="image/*" className="sr-only" aria-label={t(label)} onChange={choose} /></label>
+          {value && <button type="button" className="btn min-h-[36px] px-2 text-sm text-soft hover:text-bad" onClick={() => onPick('')}>{t('stu.photoRemove')}</button>}
+        </div>
+      </div>
+      {failed && <p role="alert" className="mt-1 text-sm font-medium text-bad">{t('err.image')}</p>}
+    </div>
+  )
 }
 
 type ListSpec<C extends ListName> = {

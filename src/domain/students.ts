@@ -32,3 +32,14 @@ export const nextRoll = (rows: WithId<Student>[], classId: string, sessionId: st
   Math.max(0, ...rows.filter((s) => together(s, classId, sessionId)).map((s) => s.roll)) + 1
 export const rollTaken = (rows: WithId<Student>[], id: string | undefined, s: Student): boolean =>
   !s.leftOn && rows.some((r) => r.id !== id && r.roll === s.roll && together(r, s.classId, s.sessionId))
+
+/** Rolls for students moving into a class: the wanted ones (null = any), and the lowest free numbers for the rest. */
+export function freeRolls(wanted: (number | null)[], taken: ReadonlySet<number>): number[] {
+  const used = new Set([...taken, ...wanted.filter((w) => w !== null)])
+  let next = 1
+  return wanted.map((w) => {
+    if (w !== null) return w
+    while (used.has(next)) next++
+    return next++
+  })
+}

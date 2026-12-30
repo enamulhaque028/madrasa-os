@@ -16,6 +16,9 @@ export const profileSchema = z.object({
   email: z.union([z.literal(''), z.email('err.email')]),
   established: text(20),
   registrationNo: text(60),
+  // Small pictures as data: addresses, printed on ID cards. Missing in profiles saved before 2026-12-31.
+  logo: z.string().max(60_000).default(''),
+  signature: z.string().max(40_000).default(''),
 })
 
 export const sessionSchema = z

@@ -27,10 +27,11 @@ export const DEMO_STUDENTS: WithId<Student>[] = NAMES.map(([nameBn, nameEn], i) 
 const seed = (): Store => ({
   settings: [{
     id: 'profile', nameBn: 'নমুনা দারুল উলূম মাদ্রাসা', nameEn: 'Sample Darul Uloom Madrasa',
-    addressBn: 'নমুনা সড়ক, ঢাকা', phone: '01700-000000', email: '', established: '১৯৯৮', registrationNo: '',
+    addressBn: 'নমুনা সড়ক, ঢাকা', phone: '01700-000000', email: '', established: '১৯৯৮', registrationNo: '', logo: '', signature: '',
   }],
   sessions: [
     { id: 's1', name: '১৪৪৭-৪৮ হিজরি', startsOn: '2026-03-28', endsOn: '2027-02-05', active: true },
+    { id: 's2', name: '১৪৪৮-৪৯ হিজরি', startsOn: '2027-03-18', endsOn: '2028-01-25', active: true },
     { id: 's0', name: '১৪৪৬-৪৭ হিজরি', startsOn: '2025-04-08', endsOn: '2026-02-15', active: false },
   ],
   classes: [
@@ -113,6 +114,10 @@ export function createDemoSource(): DataSource {
       log(id ? 'update' : 'create', `students/${key}`, `${data.nameBn} (${key})`)
       tell('students')
       return key
+    },
+    async updateStudents(list) {
+      if (list.some((s) => store.students.find((r) => r.id === s.id)?.updatedAt?.getTime() !== s.seen?.getTime())) throw new ChangedError()
+      for (const { id, data, seen } of list) await this.saveStudent(id, data, { seen })
     },
     async addStudents(list) {
       const ids: string[] = []

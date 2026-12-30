@@ -82,7 +82,10 @@ service cloud.firestore {
     match /settings/{id} {
       allow read: if isMember();
       allow create, update: if isAdmin() && id == 'profile'
-        && onlyFields(['nameBn', 'nameEn', 'addressBn', 'phone', 'email', 'established', 'registrationNo', 'auditId'])
+        && request.resource.data.keys().hasAll(['nameBn', 'nameEn', 'addressBn', 'phone', 'email', 'established', 'registrationNo', 'auditId'])
+        && request.resource.data.keys().hasOnly(['nameBn', 'nameEn', 'addressBn', 'phone', 'email', 'established', 'registrationNo', 'logo', 'signature', 'auditId'])
+        && text(request.resource.data.get('logo', ''), 60000)
+        && text(request.resource.data.get('signature', ''), 40000)
         && filled(request.resource.data.nameBn, 120)
         && text(request.resource.data.nameEn, 120)
         && text(request.resource.data.addressBn, 240)

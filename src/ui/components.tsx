@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { CheckCircle2, Inbox, Loader2, X, XCircle } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { ArrowLeft, CheckCircle2, Inbox, Loader2, X, XCircle } from 'lucide-react'
 import { useUi } from './i18n'
 import { ToastContext, type ToastKind } from './toast'
 
@@ -12,6 +13,33 @@ export function PageHeader({ title, sub, children }: { title: string; sub?: stri
       </div>
       {children}
     </header>
+  )
+}
+
+/** Goes back to where the page was opened from, or to `to` when it was opened directly. */
+export function BackButton({ to }: { to: string }) {
+  const { t } = useUi()
+  const navigate = useNavigate()
+  return <button type="button" className="btn -ml-3 mb-2 px-3 text-soft hover:bg-sunk" onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate(to, { replace: true }))}><ArrowLeft size={18} aria-hidden />{t('ui.back')}</button>
+}
+
+/** A button that opens a short list of links. Closes on a choice, Escape or a click elsewhere. */
+export function Menu({ label, icon, children }: { label: string; icon: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const outside = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); box.current?.querySelector('button')?.focus() } }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', escape)
+    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape) }
+  }, [open])
+  return (
+    <div ref={box} className="relative">
+      <button type="button" className="btn-quiet px-3.5" aria-expanded={open} onClick={() => setOpen(!open)}>{icon}{label}</button>
+      {open && <div className="absolute right-0 top-full z-10 mt-2 w-60 space-y-1 rounded-2xl border border-line bg-card p-2 shadow-xl max-sm:left-0 max-sm:right-auto" onClick={() => setOpen(false)}>{children}</div>}
+    </div>
   )
 }
 

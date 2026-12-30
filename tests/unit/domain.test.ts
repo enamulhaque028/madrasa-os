@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { dateText, groupBd, parseTaka, searchKey, taka, todayInDhaka } from '@/domain/format'
 import { ROLES, can } from '@/domain/roles'
 import { memberSchema, sessionSchema, studentSchema } from '@/domain/schemas'
-import { currentSession, findStudents, nextRoll, rollTaken } from '@/domain/students'
+import { currentSession, findStudents, nextRoll, rollTaken, freeRolls } from '@/domain/students'
 import { DEMO_STUDENTS, createDemoSource } from '@/data/demo'
 import { ChangedError } from '@/data/source'
 
@@ -137,4 +137,10 @@ describe('students from a spreadsheet', () => {
     expect(at(['নাম', 'মোবাইল'], ['ক', '01700000099'])).toEqual({ missing: ['fatherName', 'classId'] })
     expect(at()).toHaveProperty('missing')
   })
+})
+
+it('gives students moving up the lowest free rolls around the chosen ones', () => {
+  expect(freeRolls([null, null, null], new Set())).toEqual([1, 2, 3])
+  expect(freeRolls([null, 1, null, null], new Set([3]))).toEqual([2, 1, 4, 5])
+  expect(freeRolls([], new Set([1]))).toEqual([])
 })

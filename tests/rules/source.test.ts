@@ -33,7 +33,7 @@ it('creates, edits and logs a record', async () => {
   expect(log[0]!.at).toBeInstanceOf(Date)
 })
 it('saves the madrasa details and a staff member under fixed ids', async () => {
-  await admin.save('settings', 'profile', { nameBn: 'ম', nameEn: '', addressBn: '', phone: '', email: '', established: '', registrationNo: '' }, 'ম')
+  await admin.save('settings', 'profile', { nameBn: 'ম', nameEn: '', addressBn: '', phone: '', email: '', established: '', registrationNo: '', logo: 'data:image/jpeg;base64,x', signature: '' }, 'ম')
   await admin.save('members', 'new@example.com', { email: 'new@example.com', name: 'N', role: 'office', active: true }, 'N')
   expect((await admin.recentAudit(10)).map((l) => l.target).sort()).toEqual(['members/new@example.com', 'settings/profile'])
 })
@@ -109,4 +109,17 @@ it('adds many students together, numbered in order, beside other staff', async (
   expect(a.map(Number)).toEqual(a.map((_, i) => Number(a[0]) + i))
   expect((await admin.recentAudit(50)).map((l) => l.target).sort()).toEqual(all.map((id) => `students/${id}`).sort())
   await expect(viewer.addStudents([student])).rejects.toMatchObject({ code: 'permission-denied' })
+})
+
+it('moves many students together, or none when one was changed meanwhile', async () => {
+  const ids = await admin.addStudents(Array.from({ length: STUDENTS_AT_ONCE }, (_, i) => ({ ...student, roll: i + 1 })))
+  const before = await until(admin, (r) => r.length === ids.length && r.every((s) => s.updatedAt))
+  const moved = before.map(({ id, updatedAt, ...data }) => ({ id, seen: updatedAt, data: { ...data, classId: 'c2' } }))
+  await admin.saveStudent(ids[3]!, { ...student, roll: 40 }, { seen: before.find((s) => s.id === ids[3])!.updatedAt })
+  await expect(admin.updateStudents(moved)).rejects.toBeInstanceOf(ChangedError)
+  expect((await until(admin, (r) => r.some((s) => s.roll === 40))).every((s) => s.classId === 'c1')).toBe(true)
+  const now = await until(admin, (r) => r.some((s) => s.roll === 40))
+  await admin.updateStudents(now.map(({ id, updatedAt, ...data }) => ({ id, seen: updatedAt, data: { ...data, classId: 'c2' } })))
+  expect((await until(admin, (r) => r.every((s) => s.classId === 'c2'))).length).toBe(ids.length)
+  await expect(viewer.updateStudents([{ ...moved[0]!, seen: (await until(viewer, (r) => r.length > 0)).find((s) => s.id === moved[0]!.id)!.updatedAt }])).rejects.toMatchObject({ code: 'permission-denied' })
 })

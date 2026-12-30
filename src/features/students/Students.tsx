@@ -1,14 +1,15 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ChevronRight, FileSpreadsheet, Plus, Search } from 'lucide-react'
+import { ChevronRight, ChevronsUp, FileSpreadsheet, IdCard, MoreHorizontal, Plus, Search } from 'lucide-react'
 import { SHOW, findStudents } from '@/domain/students'
 import { useRows, useSession } from '@/app/session'
-import { Empty, Loading, PageHeader } from '@/ui/components'
+import { Empty, Loading, Menu, PageHeader } from '@/ui/components'
 import { useUi, type Key } from '@/ui/i18n'
 import { Avatar } from './Avatar'
 
 export const SHOW_LABELS: Record<(typeof SHOW)[number], Key> = { now: 'stu.show.now', residential: 'stu.residential', day: 'stu.day', left: 'stu.show.left' }
 const PAGE = 100
+const MENU = 'flex min-h-[44px] items-center gap-3 rounded-xl px-3 font-semibold hover:bg-sunk'
 
 export function Students() {
   const { t, n, d, phone } = useUi()
@@ -28,7 +29,11 @@ export function Students() {
   const className = (id: string) => classes.find((c) => c.id === id)?.name ?? '-'
   const add = can('students.write') && (
     <div className="flex gap-2">
-      <Link to={`/students/excel?${new URLSearchParams({ class: classId, show })}`} className="btn-quiet px-3.5" aria-label={t('xl.title')}><FileSpreadsheet size={19} aria-hidden /><span className="max-sm:hidden">{t('xl.title')}</span></Link>
+      <Menu label={t('nav.more')} icon={<MoreHorizontal size={19} aria-hidden />}>
+        <Link to={`/students/excel?${new URLSearchParams({ class: classId, show })}`} className={MENU}><FileSpreadsheet size={19} aria-hidden />{t('xl.title')}</Link>
+        <Link to={`/students/promote?class=${classId}`} className={MENU}><ChevronsUp size={19} aria-hidden />{t('pro.title')}</Link>
+        <Link to={`/id-cards?class=${classId}`} className={MENU}><IdCard size={19} aria-hidden />{t('nav.idCards')}</Link>
+      </Menu>
       <Link to="/students/new" className="btn-main"><Plus size={19} aria-hidden />{t('stu.new')}</Link>
     </div>
   )

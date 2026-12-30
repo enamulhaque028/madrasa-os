@@ -1,9 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Pencil, Phone, Trash2, UserRound } from 'lucide-react'
+import { IdCard, Pencil, Phone, Trash2, UserRound } from 'lucide-react'
 import { useRows, useSession } from '@/app/session'
 import { DeleteDialog } from '@/features/settings/Trash'
-import { Empty, Loading, Tag } from '@/ui/components'
+import { BackButton, Empty, Loading, Tag } from '@/ui/components'
 import { useUi, type Key } from '@/ui/i18n'
 import { StudentFiles } from './StudentFiles'
 
@@ -38,7 +38,7 @@ export function StudentProfile() {
   return (
     <>
       {/* Back keeps the search and filters of the list; a profile opened directly goes to the plain list. */}
-      <button type="button" className="btn -ml-3 mb-2 px-3 text-soft hover:bg-sunk" onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/students'))}><ArrowLeft size={18} aria-hidden />{t('ui.back')}</button>
+      <BackButton to="/students" />
       <header className="card mb-5 flex flex-col gap-5 p-5 sm:flex-row sm:items-center">
         <div className="flex min-w-0 flex-1 items-center gap-4 sm:gap-5">
           <span className="grid h-[120px] w-[90px] shrink-0 place-items-center overflow-hidden rounded-xl border border-line bg-sunk text-soft">{s.thumb ? <img src={photo || s.thumb} alt={t('stu.photo')} className="h-full w-full object-cover" /> : <UserRound size={40} aria-hidden />}</span>
@@ -50,6 +50,7 @@ export function StudentProfile() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          {!s.leftOn && <Link to={`/id-cards?student=${s.id}`} className="btn-quiet flex-1 sm:flex-none"><IdCard size={18} aria-hidden />{t('nav.idCards')}</Link>}
           {can('students.write') && <Link to={`/students/${s.id}/edit`} className="btn-main flex-1 sm:flex-none"><Pencil size={18} aria-hidden />{t('ui.edit')}</Link>}
           {can('records.delete') && <button type="button" className="btn-quiet flex-1 hover:text-bad sm:flex-none" onClick={() => setDeleting(true)}><Trash2 size={18} aria-hidden />{t('ui.delete')}</button>}
         </div>

@@ -1,17 +1,17 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
+import { useMemo, useState, type ChangeEvent, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, CheckCircle2, Download, FileSpreadsheet, Upload, UserCheck, XCircle } from 'lucide-react'
+import { CheckCircle2, Download, FileSpreadsheet, Upload, UserCheck, XCircle } from 'lucide-react'
 import { todayInDhaka } from '@/domain/format'
 import type { ClassRoom, Session, Student, WithId } from '@/domain/schemas'
 import { SHEET_BLOOD, SHEET_FIELDS, SHEET_REQUIRED, checkSheet, type Cell, type SheetCheck, type SheetField, type SheetWords } from '@/domain/studentSheet'
 import { SHOW, findStudents, type Show } from '@/domain/students'
 import { STUDENTS_AT_ONCE } from '@/data/source'
 import { useRows, useSession } from '@/app/session'
-import { Empty, Loading, PageHeader } from '@/ui/components'
+import { BackButton, Empty, Loading, PageHeader } from '@/ui/components'
 import type { Column } from '@/ui/excel'
 import { useToast } from '@/ui/toast'
 import { dictionaries, isKey, useUi, type Key } from '@/ui/i18n'
-import { saveError } from '@/ui/saveError'
+import { Progress, useInParts } from './inParts'
 import { SHOW_LABELS } from './Students'
 
 const TITLES: Record<SheetField, Key> = {
@@ -27,7 +27,6 @@ const SHOWN = 100
 export function StudentsExcel() {
   const { t } = useUi()
   const { can } = useSession()
-  const navigate = useNavigate()
   const students = useRows('students')
   const classes = useRows('classes').rows
   const sessions = useRows('sessions').rows
@@ -37,7 +36,7 @@ export function StudentsExcel() {
   const all = { students: students.rows, classes: [...classes].sort((a, b) => a.order - b.order), sessions }
   return (
     <div className="mx-auto max-w-3xl">
-      <button type="button" className="btn -ml-3 mb-2 px-3 text-soft hover:text-ink" onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/students', { replace: true }))}><ArrowLeft size={18} aria-hidden />{t('ui.back')}</button>
+      <BackButton to="/students" />
       <PageHeader title={t('xl.title')} />
       <div className="space-y-5">
         <AddMany {...all} />
@@ -71,16 +70,7 @@ function AddMany({ students, classes, sessions }: All) {
   const [result, setResult] = useState<SheetCheck | null>(null)
   const [problem, setProblem] = useState('')
   const [reading, setReading] = useState(false)
-  const [saving, setSaving] = useState<{ done: number; of: number } | null>(null)
-  const here = useRef(true)
-  useEffect(() => { here.current = true; return () => { here.current = false } }, [])
-  // The browser asks before the page is closed half-way.
-  useEffect(() => {
-    if (!saving) return
-    const ask = (e: BeforeUnloadEvent) => e.preventDefault()
-    window.addEventListener('beforeunload', ask)
-    return () => window.removeEventListener('beforeunload', ask)
-  }, [saving])
+  const [saving, run] = useInParts()
 
   const names = classes.filter((c) => c.active).map((c) => c.name)
   const empty = () => sheet(t('xl.emptyName'), SHEET_FIELDS.map((f) => ({
@@ -110,23 +100,10 @@ function AddMany({ students, classes, sessions }: All) {
 
   const add = async () => {
     if (!result) return
-    const rows = result.good.map((g) => g.data)
-    let done = 0
     setProblem('')
-    setSaving({ done, of: rows.length })
-    let failed: Key | null = null
-    try {
-      while (done < rows.length && here.current) {
-        const part = rows.slice(done, done + STUDENTS_AT_ONCE)
-        await source.addStudents(part)
-        done += part.length
-        setSaving({ done, of: rows.length })
-      }
-    } catch (err) {
-      failed = saveError(err)
-    }
-    if (!here.current) return
-    setSaving(null)
+    const ran = await run(result.good.map((g) => g.data), STUDENTS_AT_ONCE, (part) => source.addStudents(part))
+    if (!ran) return
+    const { done, failed } = ran
     if (done) toast(`${n(done)} ${t('xl.added')}`)
     if (failed) setProblem(t(failed))
     if (!failed && !result.bad.length) return navigate('/students')
@@ -173,11 +150,7 @@ function AddMany({ students, classes, sessions }: All) {
             </ul>
           )}
           {saving ? (
-            <div>
-              <p className="font-semibold" role="status">{t('xl.saving')} {n(saving.done)} / {n(saving.of)}</p>
-              <div className="my-2 h-2.5 overflow-hidden rounded-full bg-sunk"><div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${(saving.done / saving.of) * 100}%` }} /></div>
-              <p className="text-sm text-soft">{t('xl.stay')}</p>
-            </div>
+            <Progress state={saving} />
           ) : (
             <div className="flex flex-wrap gap-3">
               {result.good.length > 0 && <button type="button" className="btn-main" onClick={add}><CheckCircle2 size={18} aria-hidden />{t('xl.addThem').replace('{n}', n(result.good.length))}</button>}

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { expect, test, type Page } from '@playwright/test'
 
-const PAGES = ['/', '/students', '/students/new', '/students/excel', '/students/260001', '/students/260001/edit', '/id-cards', '/notices', '/fees', '/donations', '/expenses', '/reports',
+const PAGES = ['/', '/students', '/students/new', '/students/excel', '/students/promote', '/students/260001', '/students/260001/edit', '/id-cards', '/notices', '/fees', '/donations', '/expenses', '/reports',
   ...['profile', 'sessions', 'classes', 'funds', 'expenseCategories', 'members', 'trash', 'audit'].map((t) => `/settings/${t}`)]
 const go = (page: Page, path: string) => page.evaluate((p) => { location.hash = p }, path)
 
@@ -27,7 +27,7 @@ for (const lang of ['bn', 'en'] as const) {
       const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
       expect(extra, `${path} is wider than the screen`).toBeLessThanOrEqual(0)
       if (lang === 'en') expect(await page.locator('nav').allInnerTexts().then((x) => x.join(''))).not.toMatch(/[ঀ-৿]/)
-      if (['/', '/students', '/students/new', '/students/excel', '/students/260001', '/fees', '/settings/members'].includes(path)) await page.screenshot({ path: `test-results/shots/${info.project.name}-${lang}-${path.replace(/\W+/g, '_')}.png`, fullPage: path === '/' || path.startsWith('/students/') })
+      if (['/', '/students', '/students/new', '/students/excel', '/students/promote', '/id-cards', '/students/260001', '/fees', '/settings/members'].includes(path)) await page.screenshot({ path: `test-results/shots/${info.project.name}-${lang}-${path.replace(/\W+/g, '_')}.png`, fullPage: path === '/' || path === '/id-cards' || path.startsWith('/students/') })
     }
   })
 }
@@ -251,6 +251,7 @@ test('students go to Excel and come from Excel', async ({ page }, info) => {
     return path
   }
   await go(page, '/students')
+  await main.getByRole('button', { name: 'আরও' }).click()
   await main.getByRole('link', { name: 'এক্সেল' }).click()
 
   // A downloaded list is understood when it comes back: everyone is recognised.
@@ -288,4 +289,85 @@ test('students go to Excel and come from Excel', async ({ page }, info) => {
   await expect(page.getByRole('alert')).toContainText('ফাইলটি পড়া যায়নি')
   await file.setInputFiles(book(''))
   await expect(page.getByRole('alert')).toContainText('কোনো শিক্ষার্থী নেই')
+})
+
+test('a class moves to the next session, and the last class finishes', async ({ page }, info) => {
+  const main = page.getByRole('main')
+  const go1 = main.getByRole('button', { name: /জনকে তুলুন/ })
+  await go(page, '/students')
+  await main.getByRole('button', { name: 'আরও' }).click()
+  await main.getByRole('link', { name: 'পরের শ্রেণিতে তোলা' }).click()
+  await expect(page.getByLabel('এই শ্রেণি থেকে')).toHaveValue('c1')
+  await expect(page.getByLabel('এই শ্রেণিতে')).toHaveValue('c2')
+  await expect(page.getByLabel('নতুন শিক্ষাবর্ষ')).toHaveValue('s2')
+  await main.getByRole('checkbox', { name: /হামযা রহমান/ }).uncheck()
+  const roll = page.getByLabel('নতুন রোল: তালহা যুবায়ের')
+  await expect(roll).toHaveAttribute('placeholder', '২')
+  await page.getByLabel('নতুন রোল: মুহাম্মদ আব্দুল্লাহ').fill('৫')
+  await roll.fill('৫')
+  await expect(main.getByText('এই রোল আরেকজনের আছে').first()).toBeVisible()
+  await expect(go1).toBeDisabled()
+  await roll.fill('')
+  await expect(roll).toHaveAttribute('placeholder', '১')
+  await page.screenshot({ path: `test-results/shots/${info.project.name}-promote.png`, fullPage: true })
+  await go1.click()
+  await expect(page.getByRole('dialog').getByText('২ জনের তথ্য বদলাবে')).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'হ্যাঁ, করুন' }).click()
+  await expect(page.getByText('২ জনকে নতুন শ্রেণিতে তোলা হয়েছে')).toBeVisible()
+  await expect(main.getByText('৫ জন শিক্ষার্থী')).toBeVisible()
+
+  // The one who stayed repeats the class in the new session.
+  await go(page, '/students/promote?class=c1')
+  await expect(main.getByRole('listitem')).toHaveCount(1)
+  await page.getByLabel('এই শ্রেণিতে').selectOption('c1')
+  await go1.click()
+  await page.getByRole('dialog').getByRole('button', { name: 'হ্যাঁ, করুন' }).click()
+  await expect(main.getByText('১ জন শিক্ষার্থী')).toBeVisible()
+
+  await go(page, '/students/promote?class=c5')
+  await expect(page.getByLabel('এই শ্রেণিতে')).toHaveValue('leave')
+  await main.getByRole('button', { name: '৩ জনের পড়া শেষ' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'হ্যাঁ, করুন' }).click()
+  await expect(main.getByText('৪ জন শিক্ষার্থী')).toBeVisible()
+})
+
+test('ID cards print at card size, five students to an A4 page', async ({ page }, info) => {
+  const main = page.getByRole('main')
+  await page.evaluate(() => { window.print = () => { document.title = 'printed' } })
+  // Logo and signature from Settings appear on the card.
+  await go(page, '/settings/profile')
+  for (const name of ['লোগো', 'মুহতামিমের স্বাক্ষর']) {
+    await main.locator(`input[type=file][aria-label="${name}"]`).setInputFiles({ name: 'x.png', mimeType: 'image/png', buffer: await page.screenshot() })
+    await expect(main.getByRole('img', { name })).toBeVisible()
+  }
+  await page.getByRole('button', { name: 'সংরক্ষণ' }).click()
+  await expect(page.getByText('সংরক্ষণ হয়েছে')).toBeVisible()
+
+  // Three students move into a class of three: six cards, two pages.
+  await go(page, '/students/promote?class=c1')
+  await main.getByRole('button', { name: /জনকে তুলুন/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'হ্যাঁ, করুন' }).click()
+  await expect(main.getByText('৬ জন শিক্ষার্থী')).toBeVisible()
+  await go(page, '/id-cards?class=c2')
+  await expect(main.getByText('৬ টি কার্ড · A4 ২ পাতা')).toBeVisible()
+  await expect(main.locator('.id-preview img')).toHaveCount(2)
+  await main.getByRole('button', { name: 'প্রিন্ট বা PDF' }).click()
+  await expect(page).toHaveTitle('printed')
+  const pdf = (await page.pdf({ path: `test-results/shots/${info.project.name}-cards.pdf`, preferCSSPageSize: true })).toString('latin1')
+  expect(pdf.match(/\/Type\s*\/Page\b/g)).toHaveLength(2)
+  await page.emulateMedia({ media: 'print' })
+  const boxes = await page.locator('.print-root .id-card').evaluateAll((all) => all.map((e) => { const r = e.getBoundingClientRect(); const mm = 25.4 / 96; return [r.width * mm, r.height * mm, e.scrollHeight - e.clientHeight] }))
+  expect(boxes).toHaveLength(12)
+  for (const [w, h, over] of boxes) { expect(w).toBeCloseTo(85.6, 0); expect(h).toBeCloseTo(54, 0); expect(over).toBeLessThanOrEqual(1) }
+  await page.emulateMedia({ media: null })
+
+  // One card, from the profile.
+  await go(page, '/students/260004')
+  await main.getByRole('link', { name: 'আইডি কার্ড' }).click()
+  await expect(main.getByText('১ টি কার্ড · A4 ১ পাতা')).toBeVisible()
+  await expect(main.getByRole('img', { name: 'QR 260004' })).toBeVisible()
+  await main.getByRole('button', { name: 'পুরো শ্রেণির কার্ড' }).click()
+  await expect(main.getByText('৩ টি কার্ড')).toBeVisible()
+  await main.getByRole('checkbox', { name: 'সব' }).uncheck()
+  await expect(main.getByRole('button', { name: 'প্রিন্ট বা PDF' })).toBeDisabled()
 })

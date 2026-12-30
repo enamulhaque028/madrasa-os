@@ -32,6 +32,14 @@ export async function studentPhoto(file: Blob): Promise<{ photo: string; thumb: 
   return { photo, thumb }
 }
 
+/** A logo or signature, whole, on white. */
+export async function pictureData(file: Blob, maxWidth: number, maxHeight: number, limit: number): Promise<string> {
+  return draw(file, (iw, ih) => {
+    const scale = Math.min(1, maxWidth / iw, maxHeight / ih)
+    return { w: Math.max(1, Math.round(iw * scale)), h: Math.max(1, Math.round(ih * scale)), sx: 0, sy: 0, sw: iw, sh: ih }
+  }, limit)
+}
+
 const PDF_LIMIT = 700 * 1024
 /** A scan that stays readable, or a small PDF as it is. Errors carry a text key. */
 export async function documentData(file: File): Promise<string> {
