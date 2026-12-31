@@ -2,7 +2,8 @@
 import { NO_ACCOUNT, changeCharges, chargesToAdd, discount, endDiscount, left, pay, unpaid, unpay } from '@/domain/fees'
 import { todayInDhaka } from '@/domain/format'
 import { changeOf, counterOf, fundTotals, latestFirst, moneySummary, numberOf } from '@/domain/ledger'
-import type { AuditEntry, CollectionName, Collections, Donor, Entry, FeeAccount, FeePlan, Payment, Student, StudentFile, WithId } from '@/domain/schemas'
+import { noticeNumber, noticeSummary } from '@/domain/notices'
+import type { AuditEntry, CollectionName, Collections, Donor, Entry, FeeAccount, FeePlan, Notice, Payment, Student, StudentFile, WithId } from '@/domain/schemas'
 import { ChangedError, type DataSource } from './source'
 
 type Store = { [C in CollectionName]: WithId<Collections[C]>[] }
@@ -18,6 +19,22 @@ const NAMES: [string, string][] = [
 const FATHERS = ['আব্দুর রহীম', 'নূরুল ইসলাম', 'শফিকুর রহমান', 'কামাল উদ্দীন', 'জহিরুল হক']
 const BLOOD: Student['bloodGroup'][] = ['A+', 'B+', 'O+', 'AB+', '', 'O-']
 const pad = (n: number, size: number) => String(n).padStart(size, '0')
+
+/** The sample below is written for December 2026. Its dates move along with the calendar, so the demo never looks abandoned. */
+const mover = (today: string) => {
+  const months = Math.max(0, (Number(today.slice(0, 4)) - 2026) * 12 + Number(today.slice(5, 7)) - 12)
+  return (day: string) => {
+    if (!day) return day
+    const at = Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1 + months
+    return `${Math.floor(at / 12)}-${pad((at % 12) + 1, 2)}${day.slice(7)}`
+  }
+}
+type Move = ReturnType<typeof mover>
+/** Numbers given in order within each year, as the real ones are. */
+const numberer = () => {
+  const last = new Map<string, number>()
+  return (counter: string) => { last.set(counter, (last.get(counter) ?? 0) + 1); return last.get(counter)! }
+}
 
 export const DEMO_STUDENTS: WithId<Student>[] = NAMES.map(([nameBn, nameEn], i) => ({
   id: `26${pad(i + 1, 4)}`, nameBn, nameEn, birthDate: `${2012 + (i % 6)}-${pad((i % 12) + 1, 2)}-${pad(((i * 7) % 27) + 1, 2)}`, bloodGroup: BLOOD[i % 6]!,
@@ -35,23 +52,25 @@ const PLANS: WithId<FeePlan>[] = [
 ]
 
 /** Four months of fees, with receipts like those of a real office: most have paid, some owe one to three months. */
-function sampleFees(store: Pick<Store, 'students' | 'sessions' | 'feePlans' | 'feeAccounts'>): WithId<Payment>[] {
+function sampleFees(store: Pick<Store, 'students' | 'sessions' | 'feePlans' | 'feeAccounts'>, move: Move, today: string): WithId<Payment>[] {
   const receipts: Omit<WithId<Payment>, 'id'>[] = []
   const classes: Record<string, string> = { c1: 'নূরানী', c2: 'নাজেরা', c3: 'হিফজুল কুরআন', c4: 'মিযান', c5: 'নাহবেমীর' }
   const accounts = new Map<string, FeeAccount>()
-  for (const [turn, month] of ['2026-09', '2026-10', '2026-11', '2026-12'].entries()) {
+  for (const [turn, month] of ['2026-09', '2026-10', '2026-11', '2026-12'].map(move).entries()) {
     for (const { id, add } of chargesToAdd(store.students, accounts, store.feePlans, store.sessions, month)) accounts.set(id, changeCharges(accounts.get(id) ?? NO_ACCOUNT, { add }))
     store.students.forEach((s, i) => {
       const account = accounts.get(s.id)
-      if (!account || turn >= 4 - [2, 0, 1, 0, 3, 0, 1][i % 7]!) return
+      const paidOn = `${month}-${pad(5 + (i % 9), 2)}`
+      if (!account || turn >= 4 - [2, 0, 1, 0, 3, 0, 1][i % 7]! || paidOn > today) return
       const done = pay(account, unpaid(account).map(([key, c]) => ({ key, amount: left(c) })), {})
       if (!done) return
       accounts.set(s.id, done.account)
-      receipts.push({ studentId: s.id, name: s.nameBn, className: classes[s.classId]!, roll: s.roll, lines: done.lines, amount: done.account.paid - account.paid, dueAfter: 0, method: i % 5 === 1 ? 'bkash' : 'cash', reference: i % 5 === 1 ? 'TX7K2M9Q' : '', paidOn: `${month}-${pad(5 + (i % 9), 2)}`, by: 'accounts@example.com', byName: 'নমুনা হিসাবরক্ষক' })
+      receipts.push({ studentId: s.id, name: s.nameBn, className: classes[s.classId]!, roll: s.roll, lines: done.lines, amount: done.account.paid - account.paid, dueAfter: 0, method: i % 5 === 1 ? 'bkash' : 'cash', reference: i % 5 === 1 ? 'TX7K2M9Q' : '', paidOn, by: 'accounts@example.com', byName: 'নমুনা হিসাবরক্ষক' })
     })
   }
   store.feeAccounts.push(...[...accounts].map(([id, a]) => ({ ...a, id })))
-  return receipts.sort((a, b) => a.paidOn.localeCompare(b.paidOn)).map((r, i) => ({ ...r, id: `F-26-${pad(i + 1, 5)}` }))
+  const next = numberer()
+  return receipts.sort((a, b) => a.paidOn.localeCompare(b.paidOn)).map((r) => { const counter = `F-${r.paidOn.slice(2, 4)}`; return { ...r, id: `${counter}-${pad(next(counter), 5)}` } })
 }
 
 const DONORS: WithId<Donor>[] = [
@@ -63,13 +82,13 @@ const DONORS: WithId<Donor>[] = [
 ]
 
 /** Four months of donations, other income and expenses. */
-function sampleLedger(store: Pick<Store, 'funds' | 'donors' | 'expenseCategories'>): WithId<Entry>[] {
+function sampleLedger(store: Pick<Store, 'funds' | 'donors' | 'expenseCategories'>, move: Move, today: string): WithId<Entry>[] {
   const rows: Omit<Entry, 'by' | 'byName' | 'fundName'>[] = []
   const base = { donorId: '', name: '', categoryId: '', category: '', note: '', method: 'cash' as const, reference: '' }
   const give = (on: string, i: number, fundId: string, amount: number, more: Partial<Entry> = {}) => { const d = store.donors[i]; rows.push({ ...base, kind: 'donation', on, fundId, amount, donorId: d?.id ?? '', name: d?.name ?? 'নাম প্রকাশে অনিচ্ছুক', ...more }) }
   const spend = (on: string, i: number, fundId: string, amount: number, name: string, note = '') => { const c = store.expenseCategories[i]!; rows.push({ ...base, kind: 'expense', on, fundId, amount, name, categoryId: c.id, category: c.name, note }) }
-  for (const [fundId, amount] of [['f1', 185000], ['f2', 42000], ['f3', 36000], ['f4', 250000]] as const) rows.push({ ...base, kind: 'income', on: '2026-09-01', fundId, amount, categoryId: 'opening' })
-  for (const [i, m] of ['2026-09', '2026-10', '2026-11', '2026-12'].entries()) {
+  for (const [fundId, amount] of [['f1', 185000], ['f2', 42000], ['f3', 36000], ['f4', 250000]] as const) rows.push({ ...base, kind: 'income', on: move('2026-09-01'), fundId, amount, categoryId: 'opening' })
+  for (const [i, m] of ['2026-09', '2026-10', '2026-11', '2026-12'].map(move).entries()) {
     give(`${m}-04`, 0, 'f2', 10000)
     rows.push({ ...base, kind: 'income', on: `${m}-05`, fundId: 'f1', amount: 12000, categoryId: 'rent', name: 'মার্কেটের ভাড়াটিয়া', note: 'দুটি দোকান' })
     give(`${m}-08`, 1, 'f1', 3000 + i * 500, { method: 'bkash', reference: 'BK7Q2M4X' })
@@ -81,25 +100,40 @@ function sampleLedger(store: Pick<Store, 'funds' | 'donors' | 'expenseCategories
     if (i > 1) spend(`${m}-22`, 3, 'f4', 46000, 'আল মদিনা কনস্ট্রাকশন', 'ছাদ ঢালাই')
     spend(`${m}-24`, 1, 'f2', 7500, 'বাজার', 'এতিম শিক্ষার্থীদের খাবার')
   }
-  give('2026-12-28', 4, 'f3', 8000)
-  give('2026-12-30', 3, 'f2', 6000)
-  const last = new Map<string, number>()
-  return rows.sort((a, b) => a.on.localeCompare(b.on)).map((r) => {
-    const counter = counterOf(r.kind, '26')
-    last.set(counter, (last.get(counter) ?? 0) + 1)
-    return { ...r, id: numberOf(counter, last.get(counter)!), fundName: store.funds.find((f) => f.id === r.fundId)!.name, change: changeOf(r), by: 'accounts@example.com', byName: 'নমুনা হিসাবরক্ষক' }
+  give(move('2026-12-28'), 4, 'f3', 8000)
+  give(today, 3, 'f2', 6000)
+  const next = numberer()
+  return rows.filter((r) => r.on <= today).sort((a, b) => a.on.localeCompare(b.on)).map((r) => {
+    const counter = counterOf(r.kind, r.on.slice(2, 4))
+    return { ...r, id: numberOf(counter, next(counter)), fundName: store.funds.find((f) => f.id === r.fundId)!.name, change: changeOf(r), by: 'accounts@example.com', byName: 'নমুনা হিসাবরক্ষক' }
   })
 }
 
-const seed = (): Store => ({
+const NOTICES: (Omit<Notice, 'hijriShift' | 'signedBy' | 'number'> & { id: string })[] = [
+  { id: 'n1', state: 'archived', on: '2026-10-12', title: 'মাসিক অভিভাবক সভা', body: 'সম্মানিত অভিভাবকবৃন্দ,\nআগামী শুক্রবার বাদ আসর মাদ্রাসা মিলনায়তনে মাসিক অভিভাবক সভা অনুষ্ঠিত হবে।\n\nসবার উপস্থিতি একান্ত কাম্য।' },
+  { id: 'n2', state: 'published', on: '2026-11-25', title: 'দ্বিতীয় সাময়িক পরীক্ষার সময়সূচি', body: 'সকল শিক্ষার্থী ও অভিভাবকের অবগতির জন্য জানানো যাচ্ছে যে, আগামী মাসের প্রথম সপ্তাহ থেকে দ্বিতীয় সাময়িক পরীক্ষা শুরু হবে।\n\n১. পরীক্ষা প্রতিদিন সকাল ৯টায় শুরু হবে।\n২. পরীক্ষার আগে সকল বকেয়া ফি পরিশোধ করতে হবে।\n৩. পরীক্ষার হলে আইডি কার্ড সঙ্গে আনতে হবে।' },
+  { id: 'n3', state: 'published', on: '2026-12-10', title: 'শীতকালীন ছুটি', body: 'এতদ্বারা মাদ্রাসার সকল শিক্ষার্থী, অভিভাবক ও শিক্ষকবৃন্দের অবগতির জন্য জানানো যাচ্ছে যে, শীতকালীন ছুটি উপলক্ষে মাদ্রাসা এক সপ্তাহ বন্ধ থাকবে।\n\nআবাসিক শিক্ষার্থীদের ছুটি শেষ হওয়ার আগের দিন মাগরিবের পূর্বে মাদ্রাসায় উপস্থিত থাকতে হবে।\n\nছুটিতে নিয়মিত তিলাওয়াত ও সবক ইয়াদ করার জন্য শিক্ষার্থীদের প্রতি বিশেষ অনুরোধ রইল।' },
+  { id: 'n4', state: 'draft', on: '2026-12-20', title: 'বার্ষিক ওয়াজ মাহফিল', body: 'আলহামদুলিল্লাহ, প্রতি বছরের মতো এবারও মাদ্রাসা প্রাঙ্গণে বার্ষিক ওয়াজ ও দোয়ার মাহফিল অনুষ্ঠিত হবে।\n\nসবাইকে সপরিবারে আমন্ত্রণ জানানো হচ্ছে।' },
+]
+function sampleNotices(move: Move, today: string): WithId<Notice>[] {
+  const next = numberer()
+  return NOTICES.map((n) => ({ ...n, on: move(n.on) })).map((n) => {
+    // Early in a month the latest one would lie in the future.
+    const on = n.on > today ? today : n.on
+    const yy = on.slice(2, 4)
+    return { ...n, on, hijriShift: 0, signedBy: 'মুহতামিম', number: n.state === 'draft' ? '' : noticeNumber(yy, next(yy)) }
+  })
+}
+
+const seed = (move: Move, today: string): Store => ({
   settings: [{
     id: 'profile', nameBn: 'নমুনা দারুল উলূম মাদ্রাসা', nameEn: 'Sample Darul Uloom Madrasa',
     addressBn: 'নমুনা সড়ক, ঢাকা', phone: '01700-000000', email: '', established: '১৯৯৮', registrationNo: '', logo: '', signature: '', feeFundId: 'f1',
   }],
   sessions: [
-    { id: 's1', name: '১৪৪৭-৪৮ হিজরি', startsOn: '2026-03-28', endsOn: '2027-02-05', active: true },
-    { id: 's2', name: '১৪৪৮-৪৯ হিজরি', startsOn: '2027-03-18', endsOn: '2028-01-25', active: true },
-    { id: 's0', name: '১৪৪৬-৪৭ হিজরি', startsOn: '2025-04-08', endsOn: '2026-02-15', active: false },
+    { id: 's1', name: '১৪৪৭-৪৮ হিজরি', startsOn: move('2026-03-28'), endsOn: move('2027-02-05'), active: true },
+    { id: 's2', name: '১৪৪৮-৪৯ হিজরি', startsOn: move('2027-03-18'), endsOn: move('2028-01-25'), active: true },
+    { id: 's0', name: '১৪৪৬-৪৭ হিজরি', startsOn: move('2025-04-08'), endsOn: move('2026-02-15'), active: false },
   ],
   classes: [
     { id: 'c1', name: 'নূরানী', department: 'মক্তব', order: 1, active: true },
@@ -125,16 +159,18 @@ const seed = (): Store => ({
     { id: 'accounts@example.com', email: 'accounts@example.com', name: 'নমুনা হিসাবরক্ষক', role: 'accountant', active: true },
     { id: 'office@example.com', email: 'office@example.com', name: 'নমুনা অফিস সহকারী', role: 'office', active: true },
   ],
-  students: [...DEMO_STUDENTS],
-  feePlans: PLANS,
+  students: DEMO_STUDENTS.map((s) => ({ ...s, admittedOn: move(s.admittedOn), leftOn: move(s.leftOn), consentOn: move(s.consentOn) })),
+  feePlans: PLANS.map((p) => ({ ...p, month: move(p.month) })),
   feeAccounts: [],
   donors: [...DONORS],
+  notices: sampleNotices(move, today),
 })
 
-export function createDemoSource(): DataSource {
-  const store = seed()
-  const payments = sampleFees(store)
-  const ledger = sampleLedger(store)
+export function createDemoSource(start = todayInDhaka()): DataSource {
+  const move = mover(start)
+  const store = seed(move, start)
+  const payments = sampleFees(store, move, start)
+  const ledger = sampleLedger(store, move, start)
   const moneyListeners = new Set<() => void>()
   const paymentListeners = new Set<() => void>()
   const accountOf = (id: string): FeeAccount => store.feeAccounts.find((a) => a.id === id) ?? NO_ACCOUNT
@@ -220,7 +256,7 @@ export function createDemoSource(): DataSource {
       const paidOn = todayInDhaka()
       const yy = paidOn.slice(2, 4)
       const id = `F-${yy}-${pad(payments.filter((p) => p.id.startsWith(`F-${yy}`)).length + 1, 5)}`
-      const payment = { ...details, id, lines: done.lines, amount: done.account.paid - account.paid, dueAfter: done.account.due, paidOn, by: DEMO_EMAIL }
+      const payment = { ...details, id, updatedAt: new Date(), lines: done.lines, amount: done.account.paid - account.paid, dueAfter: done.account.due, paidOn, by: DEMO_EMAIL }
       payments.push(payment)
       setAccount(details.studentId, done.account)
       log('create', `payments/${id}`, `${payment.name} (${payment.studentId}), ${payment.amount}`)
@@ -255,7 +291,7 @@ export function createDemoSource(): DataSource {
         tell('donors')
       }
       const counter = counterOf(entry.kind, todayInDhaka().slice(2, 4))
-      const row = { ...entry, donorId, by: DEMO_EMAIL, change: changeOf(entry), id: numberOf(counter, ledger.filter((e) => e.id.startsWith(counter)).length + 1) }
+      const row = { ...entry, donorId, by: DEMO_EMAIL, updatedAt: new Date(), change: changeOf(entry), id: numberOf(counter, ledger.filter((e) => e.id.startsWith(counter)).length + 1) }
       ledger.push(row)
       log('create', `ledger/${row.id}`, moneySummary(row, row.id))
       moneyListeners.forEach((emit) => emit())
@@ -281,6 +317,22 @@ export function createDemoSource(): DataSource {
     },
     async fundUsed(fundId) {
       return ledger.some((e) => e.fundId === fundId)
+    },
+    async pastMoney(from, to) {
+      return { payments: payments.filter((p) => p.paidOn >= from && p.paidOn <= to), entries: ledger.filter((e) => e.on >= from && e.on <= to) }
+    },
+    async saveNotice(id, data, seen) {
+      const rows = store.notices
+      const at = rows.findIndex((r) => r.id === id)
+      if (id && rows[at]?.updatedAt?.getTime() !== seen?.getTime()) throw new ChangedError()
+      const yy = todayInDhaka().slice(2, 4)
+      const last = Math.max(0, ...rows.filter((r) => r.number.startsWith(`20${yy}/`)).map((r) => Number(r.number.split('/')[1])))
+      const row = { ...data, id: id ?? `demo-${next++}`, number: rows[at]?.number || (data.state === 'draft' ? '' : noticeNumber(yy, last + 1)), updatedAt: new Date() }
+      if (at >= 0) rows[at] = row
+      else rows.push(row)
+      log(id ? 'update' : 'create', `notices/${row.id}`, noticeSummary(row))
+      tell('notices')
+      return row.id
     },
     async studentPhoto(id) {
       return photos.get(id) ?? ''

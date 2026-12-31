@@ -168,6 +168,21 @@ export type Entry = z.infer<typeof entrySchema>
 export type EntryKind = Entry['kind']
 export type NewEntry = Omit<Entry, 'by' | 'change' | 'cancelledOn' | 'cancelledBy' | 'cancelReason'>
 
+export const NOTICE_STATES = ['draft', 'published', 'archived'] as const
+export const noticeSchema = z.object({
+  title: required(120),
+  body: required(6000),
+  on: isoDate,
+  // Days added to the calculated Hijri date, to follow the moon sighting.
+  hijriShift: z.number().int().min(-2).max(2),
+  // Printed under the line for the signature.
+  signedBy: text(80),
+  state: z.enum(NOTICE_STATES),
+  // Given when first published, such as 2026/012, and never changed; '' while a draft.
+  number: z.string(),
+})
+export type Notice = z.infer<typeof noticeSchema>
+
 /** A scan or PDF as a data: address. */
 export type StudentFile = { studentId: string; name: string; data: string }
 
@@ -198,6 +213,7 @@ export type Collections = {
   feePlans: FeePlan
   feeAccounts: FeeAccount
   donors: Donor
+  notices: Notice
 }
 export type CollectionName = keyof Collections
 /** Records an admin can move to the Trash and restore. Money records are never on this list: they are cancelled. */
@@ -216,4 +232,5 @@ export const SCHEMAS = {
   feePlans: feePlanSchema,
   feeAccounts: feeAccountSchema,
   donors: donorSchema,
+  notices: noticeSchema,
 } satisfies Record<CollectionName, z.ZodType>

@@ -69,3 +69,18 @@ export function report(entries: Entry[], payments: Payment[], feeFundId: string,
     days: [...days.values()].sort((a, b) => a.day.localeCompare(b.day)),
   }
 }
+
+/** Fees, donations, other income and expenses of each of these months ('YYYY-MM'), also of months without any. */
+export function monthTotals(entries: Entry[], payments: Payment[], months: string[]) {
+  const days = new Map(report(entries, payments, '', true).days.map((d) => [d.day, d]))
+  return months.map((month) => { const d = days.get(month); return { month, income: (d?.fees ?? 0) + (d?.income ?? 0), expense: d?.expense ?? 0 } })
+}
+
+/** The latest receipts for money received, fees and others together. Cancelled ones and opening balances are left out. */
+export function latestReceipts(entries: WithId<Entry>[], payments: WithId<Payment>[], many: number) {
+  const rows = [
+    ...payments.filter((p) => !p.cancelledOn).map((p) => ({ id: p.id, on: p.paidOn, at: p.updatedAt, amount: p.amount, payment: p })),
+    ...entries.filter((e) => !e.cancelledOn && e.kind !== 'expense' && !isOpening(e)).map((e) => ({ id: e.id, on: e.on, at: e.updatedAt, amount: e.amount, entry: e })),
+  ]
+  return rows.sort((a, b) => b.on.localeCompare(a.on) || (b.at?.getTime() ?? 0) - (a.at?.getTime() ?? 0) || b.id.localeCompare(a.id)).slice(0, many)
+}

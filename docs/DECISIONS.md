@@ -33,3 +33,7 @@
 | 2026-12-31 | Opening balances are not counted as income in reports | They would make the first year's surplus look far too large. |
 | 2026-12-31 | A receipt prints two copies on one A4 page | One for the guardian, one for the office, on an ordinary printer. |
 | 2026-12-31 | QR code holds only the student number, made with `uqr` | A lost card's code gives nothing away. Small, MIT, no dependencies. |
+| 2026-12-31 | A notice is numbered when published, not when written | Drafts that are never used leave no gap in the numbers. |
+| 2026-12-31 | Hijri date is calculated, with a one-day correction on the notice | Bangladesh follows its own moon sighting, which no calculation can know. |
+| 2026-12-31 | The stored signature is not printed on a notice | The signer signs the paper by hand, so a notice cannot be issued in their name by a click. |
+| 2026-12-31 | The dashboard adds up real records and keeps past months on the computer | No stored totals that could disagree with the receipts, and few reads a day. |

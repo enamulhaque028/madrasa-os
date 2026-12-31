@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useRows, useSession } from '@/app/session'
-import type { Entry, Fund, WithId } from '@/domain/schemas'
+import type { Entry, Fund, Payment, WithId } from '@/domain/schemas'
 
 type Which = { donorId: string } | { from: string; to: string }
 type State = { rows: WithId<Entry>[] | null; failed: boolean }
@@ -16,6 +16,18 @@ export function useMoney(which: Which) {
     if (Object.values(w).some((v) => !v)) return
     return source.watchMoney(w, (rows) => setState({ rows, failed: false }), () => setState({ rows: null, failed: true }))
   }, [source, key])
+  return state
+}
+
+/** Live fee receipts between two dates. */
+export function usePayments({ from, to }: { from: string; to: string }) {
+  const { source } = useSession()
+  const [state, setState] = useState<{ rows: WithId<Payment>[] | null; failed: boolean }>({ rows: null, failed: false })
+  useEffect(() => {
+    setState({ rows: null, failed: false })
+    if (!from || !to) return
+    return source.watchPayments({ from, to }, (rows) => setState({ rows, failed: false }), () => setState({ rows: null, failed: true }))
+  }, [source, from, to])
   return state
 }
 

@@ -1,10 +1,10 @@
 import type { AccountChange, Discount } from '@/domain/fees'
-import type { AuditEntry, Charges, CollectionName, Collections, Donor, Entry, FeeAccount, Member, NewEntry, Payment, Student, StudentFile, Trashable, WithId } from '@/domain/schemas'
+import type { AuditEntry, Charges, CollectionName, Collections, Donor, Entry, FeeAccount, Member, NewEntry, Notice, Payment, Student, StudentFile, Trashable, WithId } from '@/domain/schemas'
 
 export type Unsubscribe = () => void
 
-/** Plain set-up records. Students and money have their own methods. */
-export type SetupName = Exclude<CollectionName, 'students' | 'feeAccounts'>
+/** Plain set-up records. Students, notices and money have their own methods. */
+export type SetupName = Exclude<CollectionName, 'students' | 'feeAccounts' | 'notices'>
 
 export class ChangedError extends Error {
   readonly code = 'changed'
@@ -63,6 +63,13 @@ export interface DataSource {
   balances(fundIds: string[]): Promise<{ funds: Record<string, number>; fees: number }>
   /** Whether anything was ever recorded in this fund. */
   fundUsed(fundId: string): Promise<boolean>
+  /**
+   * Receipts and entries of months gone by, once (not live), for the dashboard's chart. Reads the copy on this computer when it
+   * is complete, so opening the dashboard again costs almost nothing.
+   */
+  pastMoney(from: string, to: string): Promise<{ payments: WithId<Payment>[]; entries: WithId<Entry>[] }>
+  /** Saves a notice and returns its id. The first time it is published it gets the next number. `seen` as in saveStudent. */
+  saveNotice(id: string | null, data: Omit<Notice, 'number'>, seen?: Date): Promise<string>
   studentPhoto(id: string): Promise<string>
   /** Includes files in the Trash. Office and admin only. */
   studentFiles(studentId: string): Promise<WithId<StudentFile>[]>

@@ -143,12 +143,17 @@ service cloud.firestore {
 
     // The last number given out in a year, as in counters/students-26 and counters/fees-26. It only goes up.
     match /counters/{id} {
-      allow get: if (canStudents() && id.matches('^students-[0-9]{2}$')) || (canMoney() && id.matches('^(fees|D|I|E)-[0-9]{2}$'));
+      allow get: if (canStudents() && id.matches('^(students|notices)-[0-9]{2}$')) || (canMoney() && id.matches('^(fees|D|I|E)-[0-9]{2}$'));
       allow create, update: if canStudents() && id.matches('^students-[0-9]{2}$')
         && onlyFields(['last'])
         && request.resource.data.last is int
         && request.resource.data.last >= 1 && request.resource.data.last <= 9999
         && (resource == null || request.resource.data.last > resource.data.last);
+      // Notice numbers: one step at a time, and only together with the notice that gets the number.
+      allow create, update: if canStudents() && id.matches('^notices-[0-9]{2}$')
+        && onlyFields(['last', 'notice'])
+        && request.resource.data.last == (resource == null ? 0 : resource.data.last) + 1
+        && isNumber(getAfter(/databases/$(db)/documents/notices/$(request.resource.data.notice)).data.number, id[8:10], request.resource.data.last);
       // One step at a time, and only together with the receipt that uses the number: no receipt can go missing.
       allow create, update: if canMoney() && id.matches('^fees-[0-9]{2}$')
         && onlyFields(['last', 'receipt'])
@@ -163,6 +168,37 @@ service cloud.firestore {
         && request.resource.data.receipt.matches('^' + id + '-[0-9]{5}$')
         && int(request.resource.data.receipt[5:10]) == request.resource.data.last
         && existsAfter(/databases/$(db)/documents/ledger/$(request.resource.data.receipt));
+    }
+
+    // ---- notices ----
+    // 2026/012 is number 12 of year 26.
+    function isNumber(number, yy, last) {
+      return number.matches('^20' + yy + '/[0-9]{3,5}$') && int(number.split('/')[1]) == last;
+    }
+    // A notice gets its number when first published and keeps it: after that it can be archived but is no longer a draft.
+    function numbered(id) {
+      let number = request.resource.data.number;
+      let before = resource == null ? '' : resource.data.number;
+      return before != '' ? number == before && request.resource.data.state != 'draft'
+        : request.resource.data.state == 'draft' ? number == ''
+        : request.resource.data.state == 'published' && number.matches('^20[0-9]{2}/[0-9]{3,5}$') && newNumber(id, number);
+    }
+    function newNumber(id, number) {
+      let counter = getAfter(/databases/$(db)/documents/counters/$('notices-' + number[2:4])).data;
+      return counter.notice == id && isNumber(number, number[2:4], counter.last);
+    }
+    match /notices/{id} {
+      allow read: if isMember();
+      allow create, update: if canStudents()
+        && recordFields(['title', 'body', 'on', 'hijriShift', 'signedBy', 'state', 'number', 'updatedAt', 'auditId'])
+        && filled(request.resource.data.title, 120)
+        && filled(request.resource.data.body, 6000)
+        && isoDate(request.resource.data.on)
+        && request.resource.data.hijriShift is int && request.resource.data.hijriShift >= -2 && request.resource.data.hijriShift <= 2
+        && text(request.resource.data.signedBy, 80)
+        && request.resource.data.updatedAt == request.time
+        && numbered(id)
+        && logged('notices', id);
     }
 
     // ---- fees ----

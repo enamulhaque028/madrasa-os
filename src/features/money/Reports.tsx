@@ -1,33 +1,27 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { FileSpreadsheet, Printer } from 'lucide-react'
 import { useRows, useSession } from '@/app/session'
 import { report, totalOf } from '@/domain/ledger'
-import type { Payment, WithId } from '@/domain/schemas'
 import { whatFor } from '@/features/fees/ReceiptList'
 import { DateRange, thisMonth } from '@/ui/DateRange'
 import { Empty, Loading, PageHeader, Tag } from '@/ui/components'
 import { isKey, useUi } from '@/ui/i18n'
 import { usePaper } from '@/ui/paper'
 import { ReportPaper, useWhat, type Block } from './paper'
-import { useBalances, useMoney } from './useMoney'
+import { useBalances, useMoney, usePayments } from './useMoney'
 
 /** Everything received and spent between two dates, and what each fund holds now. */
 export function Reports() {
   const { t, n, taka, date, months } = useUi()
-  const { source, can } = useSession()
+  const { can } = useSession()
   const what = useWhat()
   const [paper, print] = usePaper()
   const profile = useRows('settings').rows?.[0]
   const [range, setRange] = useState(thisMonth)
   const { from, to } = range
   const money = useMoney(range)
-  const [fees, setFees] = useState<{ rows: WithId<Payment>[] | null; failed: boolean }>({ rows: null, failed: false })
-  useEffect(() => {
-    setFees({ rows: null, failed: false })
-    if (!from || !to) return
-    return source.watchPayments({ from, to }, (rows) => setFees({ rows, failed: false }), () => setFees({ rows: null, failed: true }))
-  }, [source, from, to])
+  const fees = usePayments(range)
   const now = useBalances(money.rows)
   const ready = money.rows && fees.rows && now.rows
   const failed = money.failed || fees.failed || now.failed

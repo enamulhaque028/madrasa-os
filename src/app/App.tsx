@@ -11,8 +11,8 @@ import { Fees } from '@/features/fees/Fees'
 import { MonthlyFees } from '@/features/fees/MonthlyFees'
 import { Donations, Expenses } from '@/features/money/Money'
 import { Reports } from '@/features/money/Reports'
+import { Notices } from '@/features/notices/Notices'
 import { Settings } from '@/features/settings/Settings'
-import { ComingSoon } from '@/features/soon/ComingSoon'
 import { StudentEditor } from '@/features/students/StudentEditor'
 import { StudentProfile } from '@/features/students/StudentProfile'
 import { IdCards } from '@/features/id-cards/IdCards'
@@ -21,7 +21,6 @@ import { StudentsExcel } from '@/features/students/StudentsExcel'
 import { Students } from '@/features/students/Students'
 import { Loading, ToastHost } from '@/ui/components'
 import { UiContext } from '@/ui/i18n'
-import { ALL_ITEMS } from './nav'
 import { SessionContext, type Ready } from './session'
 import { Shell } from './Shell'
 
@@ -88,7 +87,7 @@ function Screens({ member }: Pick<Ready, 'member'>) {
           <Route path="donations/*" element={<Donations />} />
           <Route path="expenses" element={<Expenses />} />
           <Route path="reports" element={<Reports />} />
-          {ALL_ITEMS.filter((i) => i.phase).map((i) => <Route key={i.path} path={i.path} element={<ComingSoon item={i} />} />)}
+          <Route path="notices/*" element={<Notices />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

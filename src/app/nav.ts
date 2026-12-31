@@ -1,13 +1,13 @@
 import { BadgeDollarSign, BarChart3, HandCoins, IdCard, LayoutDashboard, Megaphone, ReceiptText, Settings, Users, type LucideIcon } from 'lucide-react'
 import type { Key } from '@/ui/i18n'
 
-export type NavItem = { path: string; label: Key; short?: Key; icon: LucideIcon; phase?: number }
+export type NavItem = { path: string; label: Key; short?: Key; icon: LucideIcon }
 export const NAV: { group: Key | null; items: NavItem[] }[] = [
   { group: null, items: [{ path: '/', label: 'nav.dashboard', icon: LayoutDashboard }] },
   { group: 'nav.group.people', items: [
     { path: '/students', label: 'nav.students', icon: Users },
     { path: '/id-cards', label: 'nav.idCards', icon: IdCard },
-    { path: '/notices', label: 'nav.notices', icon: Megaphone, phase: 5 },
+    { path: '/notices', label: 'nav.notices', icon: Megaphone },
   ] },
   { group: 'nav.group.money', items: [
     { path: '/fees', label: 'nav.fees', icon: BadgeDollarSign },

@@ -6,10 +6,10 @@ src/
   domain/     pure rules: roles, schemas, formats (no React, no Firebase)
   data/       source.ts (the contract), firebase.ts (live), demo.ts (in memory)
   app/        App (access, routes), Shell (menus), session (current user, live rows), nav
-  features/   one folder per screen or module; preview/ holds sample figures
+  features/   one folder per screen or module
   ui/         theme, shared components, texts
 firestore.rules
-tests/unit    domain, fees, ledger          tests/rules  rules + live data layer
+tests/unit    domain, fees, ledger, notices tests/rules  rules + live data layer
 tests/e2e     browser journeys on the production build
 ```
 
@@ -81,6 +81,18 @@ month twice changes nothing. Unpaid = `amount - off - paid`; `full` is the rate 
 - Names of fund, category and donor are copied into the entry, so later edits do not change old receipts. The app does not let a
   fund with entries be deleted; it can be turned off.
 
+**Notices.** `saveNotice` gives the number (`2026/001`) when a notice is first published, in the same commit as its counter. The
+number never changes, and a numbered notice cannot become a draft again. The rules let every member read all notices; the app
+only hides drafts from those who cannot write, so a draft is not a secret. `domain/calendars.ts` gives the Bangla date
+(Bangladesh's 2019 calendar) and the Hijri date (Umm al-Qura less one day). The moon decides the real Hijri date, so a notice
+stores a correction, `hijriShift`, and a new notice starts with the one last used in that Hijri month.
+
+**Dashboard.** This month is watched live. The five months before it come from `pastMoney`, which uses the copy on the computer
+when its count equals the server's and always asks for receipts cancelled since. Totals are added up by `monthTotals`, not stored.
+
+**Demo dates.** The sample in `data/demo.ts` is written for December 2026; `mover` shifts it to the current month and leaves out
+what would lie in the future. Tests pass a fixed day to `createDemoSource`.
+
 **Printing.** `usePaper` (`ui/paper.tsx`) prints any document alone. Hand it everything it shows: data loaded inside arrives too late.
 `ListPaper` in `features/fees/paper.tsx` prints any list with the madrasa's heading.
 
@@ -110,6 +122,8 @@ any collection that grows into the hundreds. Pictures are shrunk in the browser 
 | `donors/{id}` | name, phone, address, note, `updatedAt` | accountant, admin |
 | `ledger/{D, I or E}-{yy}-{number}` | kind, fund, donor, name, category, note, amount, method, reference, on, by, `change`; cancelled fields | accountant, admin; admin cancels |
 | `counters/{D, I or E}-{yy}` | last number, its entry | with an entry |
+| `notices/{id}` | title, body, on, `hijriShift`, signedBy, state, number, `updatedAt` | office, admin |
+| `counters/notices-{yy}` | last number, its notice | with a first publishing |
 
 All but `settings`, `auditLog` and money records may also carry `deletedAt`: use `recordFields` in the rules, add the
 name to `Trashable`, and add it to `features/settings/Trash.tsx`.
@@ -122,8 +136,8 @@ Later collections are in `docs/PLAN.md`, section 5. Anything without a rule is r
 1. Schema in `domain/schemas.ts` (add to `Collections` and `SCHEMAS`).
 2. Rules in `firestore.rules`, with tests for who may and who may not.
 3. Demo rows in `data/demo.ts`.
-4. Screen in `features/`, route in `App.tsx`, texts in `ui/i18n.ts`; remove `phase` in `app/nav.ts`.
+4. Screen in `features/`, route in `App.tsx`, menu entry in `app/nav.ts`, texts in `ui/i18n.ts`.
 5. Browser journey in `tests/e2e`. Update the docs and the status in `AGENTS.md`.
 
-Firestore charges per document read (50,000 a day free). Do not watch a large collection from the
-dashboard; keep totals in summary records.
+Firestore charges per document read (50,000 a day free). Watch only a short period of a growing
+collection, as the dashboard does.

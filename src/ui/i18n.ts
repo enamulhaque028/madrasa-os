@@ -31,8 +31,8 @@ const bn = {
   'trash.done': 'ট্র্যাশে রাখা হয়েছে', 'trash.restore': 'ফেরত আনুন', 'trash.restored': 'ফেরত আনা হয়েছে', 'trash.empty': 'ট্র্যাশ খালি',
   'f.nameBn': 'নাম (বাংলা)', 'f.nameEn': 'নাম (ইংরেজি)', 'f.addressBn': 'ঠিকানা', 'f.phone': 'ফোন', 'f.email': 'ইমেইল', 'f.established': 'প্রতিষ্ঠার সাল', 'f.registrationNo': 'রেজিস্ট্রেশন নম্বর',
   'f.name': 'নাম', 'f.startsOn': 'শুরু', 'f.endsOn': 'শেষ', 'f.department': 'বিভাগ', 'f.order': 'ক্রম', 'f.restricted': 'শুধু নির্দিষ্ট কাজে খরচ করা যাবে', 'f.restricted.tag': 'নির্দিষ্ট খাত', 'f.active': 'চালু আছে', 'f.role': 'দায়িত্ব', 'f.googleEmail': 'Google ইমেইল',
-  'dash.hello': 'আসসালামু আলাইকুম', 'dash.students': 'মোট শিক্ষার্থী', 'dash.today': 'আজকের আদায়', 'dash.month': 'এ মাসের আদায়', 'dash.due': 'মোট বকেয়া', 'dash.dueFrom': 'জনের কাছে', 'dash.receipts': 'টি রসিদ', 'dash.new': 'জন নতুন এ মাসে', 'dash.ofExpected': 'লক্ষ্যের {p}%',
-  'dash.chart': 'আয় ও ব্যয়', 'dash.chartSub': 'গত ৬ মাস, হাজার টাকায়', 'dash.income': 'আয়', 'dash.expense': 'ব্যয়', 'dash.table': 'টেবিলে দেখুন', 'dash.asChart': 'চার্টে দেখুন', 'dash.monthCol': 'মাস',
+  'dash.hello': 'আসসালামু আলাইকুম', 'dash.students': 'মোট শিক্ষার্থী', 'dash.today': 'আজকের আয়', 'dash.month': 'এ মাসের আয়', 'dash.due': 'মোট বকেয়া', 'dash.dueFrom': 'জনের কাছে', 'dash.receipts': 'টি রসিদ', 'dash.new': 'জন নতুন এ মাসে', 'dash.split': 'ফি {f} · অন্যান্য {o}', 'dash.allReceipts': 'সব রসিদ', 'dash.notices': 'সাম্প্রতিক নোটিশ', 'dash.allNotices': 'সব নোটিশ', 'dash.noReceipts': 'এ মাসে এখনো কোনো রসিদ নেই', 'dash.noMoney': 'গত ৬ মাসে কোনো আয় বা ব্যয় লেখা হয়নি',
+  'dash.chart': 'আয় ও ব্যয়', 'dash.chartSub': 'গত ৬ মাস', 'dash.thousand': 'হাজার টাকায়', 'dash.income': 'আয়', 'dash.expense': 'ব্যয়', 'dash.table': 'টেবিলে দেখুন', 'dash.asChart': 'চার্টে দেখুন', 'dash.monthCol': 'মাস',
   'dash.funds': 'ফান্ডের স্থিতি', 'dash.recent': 'সাম্প্রতিক রসিদ', 'dash.takeFee': 'ফি নিন', 'dash.setup': 'শুরু করার ধাপ', 'dash.setupHelp': 'এগুলো পূরণ করলে শিক্ষার্থী ও ফি যোগ করার প্রস্তুতি শেষ।',
   'err.phone': '০১ দিয়ে শুরু ১১ সংখ্যার মোবাইল নম্বর দিন', 'err.pick': 'একটি বেছে নিন', 'err.roll': '১ থেকে ৯৯৯ এর মধ্যে সংখ্যা দিন', 'err.rollTaken': 'এই শ্রেণিতে এই রোল অন্য শিক্ষার্থীর আছে',
   'err.changed': 'এইমাত্র অন্য কেউ এটি বদলেছেন। ফিরে গিয়ে আবার খুলুন।', 'err.image': 'ছবিটি খোলা যায়নি। JPG বা PNG ছবি দিন।', 'err.fileType': 'ছবি অথবা PDF দিন।', 'err.fileSize': 'PDF ফাইলটি বেশি বড়। সর্বোচ্চ ৭০০ KB।',
@@ -118,7 +118,11 @@ const bn = {
   'rep.byDay': 'দিন অনুযায়ী', 'rep.number': 'নম্বর', 'rep.loose': 'ফি (ফান্ড ঠিক হয়নি)', 'rep.noFeeFund': 'ফির টাকা কোন ফান্ডে জমা হবে, তা এখনো ঠিক করা হয়নি।',
   'rep.dues': 'বকেয়া ফির তালিকা দেখুন', 'fee.thisYear': 'এ বছর', 'set.feeFund': 'ফির টাকা কোন ফান্ডে জমা হবে?', 'set.feeFund.help': 'আগের ও পরের সব ফি এই ফান্ডের হিসাবে ধরা হবে।',
   'set.fundInUse': 'এই ফান্ডে টাকার হিসাব আছে, তাই ডিলিট করা যাবে না। আর ব্যবহার না করলে সম্পাদনা থেকে বন্ধ করুন।', 'set.donors': 'দাতা', 'set.ledger': 'আয়-ব্যয়',
-  'soon.title': 'এই অংশটি এখনো তৈরি হয়নি', 'soon.help': 'এটি পরিকল্পনার ধাপে তৈরি হবে:', 'soon.phase': 'ধাপ',
+  'not.new': 'নতুন নোটিশ', 'not.edit': 'নোটিশ সম্পাদনা', 'not.subject': 'বিষয়', 'not.body': 'নোটিশের লেখা', 'not.bodyHelp': 'যেভাবে লাইন ভাগ করবেন, সেভাবেই ছাপা হবে।', 'not.hijriDate': 'হিজরি তারিখ', 'not.moon': 'চাঁদ দেখার কারণে এক দিন আগে-পরে হলে ঠিক করুন।',
+  'not.dayBefore': 'হিজরি এক দিন কমান', 'not.dayAfter': 'হিজরি এক দিন বাড়ান', 'not.signedBy': 'স্বাক্ষরকারীর পদ বা নাম', 'not.saveDraft': 'খসড়া রাখুন', 'not.publish': 'প্রকাশ করুন', 'not.publishHelp': 'প্রকাশ করলে স্মারক নম্বর পাবে এবং সব স্টাফ দেখতে পাবেন।',
+  'not.archive': 'আর্কাইভ করুন', 'not.republish': 'আবার প্রকাশ করুন', 'not.published': 'নোটিশ প্রকাশ হয়েছে', 'not.archived': 'আর্কাইভে রাখা হয়েছে', 'not.state.draft': 'খসড়া', 'not.state.published': 'প্রকাশিত', 'not.state.archived': 'আর্কাইভ',
+  'not.search': 'নোটিশ খুঁজুন', 'not.notFound': 'কোনো নোটিশ পাওয়া যায়নি', 'not.none.published': 'কোনো প্রকাশিত নোটিশ নেই', 'not.none.draft': 'কোনো খসড়া নেই', 'not.none.archived': 'আর্কাইভে কিছু নেই', 'not.gone': 'এই নোটিশটি পাওয়া যায়নি',
+  'not.bismihi': 'বিসমিহী তাআলা', 'not.number': 'স্মারক নং', 'not.heading': 'নোটিশ', 'not.bangla': 'বঙ্গাব্দ', 'not.hijri': 'হিজরি', 'not.signature': 'স্বাক্ষর', 'set.notices': 'নোটিশ',
 }
 export type Key = keyof typeof bn
 
@@ -151,8 +155,8 @@ const en: Record<Key, string> = {
   'trash.done': 'Moved to Trash', 'trash.restore': 'Restore', 'trash.restored': 'Restored', 'trash.empty': 'The Trash is empty',
   'f.nameBn': 'Name (Bangla)', 'f.nameEn': 'Name (English)', 'f.addressBn': 'Address', 'f.phone': 'Phone', 'f.email': 'Email', 'f.established': 'Year established', 'f.registrationNo': 'Registration number',
   'f.name': 'Name', 'f.startsOn': 'Starts', 'f.endsOn': 'Ends', 'f.department': 'Department', 'f.order': 'Order', 'f.restricted': 'May only be spent on its own purpose', 'f.restricted.tag': 'Restricted', 'f.active': 'In use', 'f.role': 'Role', 'f.googleEmail': 'Google email',
-  'dash.hello': 'Assalamu alaikum', 'dash.students': 'Students', 'dash.today': 'Collected today', 'dash.month': 'Collected this month', 'dash.due': 'Total due', 'dash.dueFrom': 'students owe', 'dash.receipts': 'receipts', 'dash.new': 'new this month', 'dash.ofExpected': '{p}% of expected',
-  'dash.chart': 'Income and expenses', 'dash.chartSub': 'Last 6 months, thousand taka', 'dash.income': 'Income', 'dash.expense': 'Expenses', 'dash.table': 'Show as table', 'dash.asChart': 'Show as chart', 'dash.monthCol': 'Month',
+  'dash.hello': 'Assalamu alaikum', 'dash.students': 'Students', 'dash.today': 'Received today', 'dash.month': 'Received this month', 'dash.due': 'Total due', 'dash.dueFrom': 'students owe', 'dash.receipts': 'receipts', 'dash.new': 'new this month', 'dash.split': 'Fees {f} · other {o}', 'dash.allReceipts': 'All receipts', 'dash.notices': 'Recent notices', 'dash.allNotices': 'All notices', 'dash.noReceipts': 'No receipts this month yet', 'dash.noMoney': 'No income or expenses in the last 6 months',
+  'dash.chart': 'Income and expenses', 'dash.chartSub': 'Last 6 months', 'dash.thousand': 'in thousand taka', 'dash.income': 'Income', 'dash.expense': 'Expenses', 'dash.table': 'Show as table', 'dash.asChart': 'Show as chart', 'dash.monthCol': 'Month',
   'dash.funds': 'Fund balances', 'dash.recent': 'Recent receipts', 'dash.takeFee': 'Collect fee', 'dash.setup': 'Getting started', 'dash.setupHelp': 'Complete these to be ready for students and fees.',
   'err.phone': 'Enter an 11-digit mobile number starting with 01', 'err.pick': 'Choose one', 'err.roll': 'Enter a number from 1 to 999', 'err.rollTaken': 'Another student in this class has this roll',
   'err.changed': 'Someone else changed this just now. Go back and open it again.', 'err.image': 'This picture could not be opened. Choose a JPG or PNG.', 'err.fileType': 'Choose a picture or a PDF.', 'err.fileSize': 'This PDF is too large. The limit is 700 KB.',
@@ -238,7 +242,11 @@ const en: Record<Key, string> = {
   'rep.byDay': 'By day', 'rep.number': 'Number', 'rep.loose': 'Fees (no fund chosen)', 'rep.noFeeFund': 'No fund has been chosen for the fees yet.',
   'rep.dues': 'See the unpaid fees', 'fee.thisYear': 'This year', 'set.feeFund': 'Which fund do fees go to?', 'set.feeFund.help': 'All fees, past and future, count in this fund.',
   'set.fundInUse': 'This fund has money records, so it cannot be deleted. If you no longer use it, turn it off with Edit.', 'set.donors': 'Donor', 'set.ledger': 'Money',
-  'soon.title': 'This part is not built yet', 'soon.help': 'It is planned for:', 'soon.phase': 'Phase',
+  'not.new': 'New notice', 'not.edit': 'Edit notice', 'not.subject': 'Subject', 'not.body': 'Text of the notice', 'not.bodyHelp': 'Lines are printed the way you break them.', 'not.hijriDate': 'Hijri date', 'not.moon': 'Correct it if the moon was sighted a day earlier or later.',
+  'not.dayBefore': 'Hijri one day back', 'not.dayAfter': 'Hijri one day on', 'not.signedBy': 'Position or name of the signer', 'not.saveDraft': 'Save draft', 'not.publish': 'Publish', 'not.publishHelp': 'Publishing gives it a reference number and shows it to all staff.',
+  'not.archive': 'Archive', 'not.republish': 'Publish again', 'not.published': 'Notice published', 'not.archived': 'Moved to the archive', 'not.state.draft': 'Draft', 'not.state.published': 'Published', 'not.state.archived': 'Archive',
+  'not.search': 'Search notices', 'not.notFound': 'No notice found', 'not.none.published': 'No published notices', 'not.none.draft': 'No drafts', 'not.none.archived': 'The archive is empty', 'not.gone': 'This notice was not found',
+  'not.bismihi': 'In the name of Allah', 'not.number': 'Ref. no.', 'not.heading': 'Notice', 'not.bangla': 'Bangla', 'not.hijri': 'Hijri', 'not.signature': 'Signature', 'set.notices': 'Notice',
 }
 
 export const dictionaries = { bn, en }

@@ -10,7 +10,7 @@ Last updated: 2026-12-31. Scope and reasons are in [PLAN.md](PLAN.md).
 | 2. Students and ID cards | ⏳ Built and tested; waiting for the owner's review | 8 of 9 |
 | 3. Fees | ⏳ Built and tested; waiting for the owner's review and real fee rates | 8 of 9 |
 | 4. Donations, income and expenses | ⏳ Built and tested; waiting for the owner's review | 7 of 8 |
-| 5. Notices and dashboard | ⬜ | 0 of 4 |
+| 5. Notices and dashboard | ⏳ Built and tested; waiting for the owner's review | 3 of 4 |
 | 6. Backup and launch | ⬜ | 0 of 8 |
 
 ## Before delivery: replace the temporary parts
@@ -91,10 +91,10 @@ the finished product. **Agents: when the product is ready to deliver, remind the
 
 | No. | Task | Status |
 |---|---|---|
-| 5.1 | Write, publish and archive notices; admin delete and restore | ⬜ |
-| 5.2 | Letterhead with English, Bangla and Hijri dates; print and PDF | ⬜ |
-| 5.3 | Dashboard with real figures | ⬜ |
-| 5.4 | Tests, documents and owner review | ⬜ |
+| 5.1 | Write, publish and archive notices; admin delete and restore | ✅ |
+| 5.2 | Letterhead with English, Bangla and Hijri dates; print and PDF | ✅ |
+| 5.3 | Dashboard with real figures | ✅ |
+| 5.4 | Tests and documents (done), owner review | ⏳ |
 
 ## Phase 6: Backup and launch
 

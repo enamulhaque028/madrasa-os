@@ -3,7 +3,8 @@ import { CircleCheck, FileSpreadsheet, Printer, Scale, Search } from 'lucide-rea
 import { useRows, useSession } from '@/app/session'
 import { checkAccounts, type Mismatch } from '@/domain/fees'
 import { searchKey } from '@/domain/format'
-import { PAY_METHODS, type Payment, type WithId } from '@/domain/schemas'
+import { PAY_METHODS } from '@/domain/schemas'
+import { usePayments } from '@/features/money/useMoney'
 import { DateRange, thisMonth } from '@/ui/DateRange'
 import { Empty, Loading, Modal } from '@/ui/components'
 import { useUi } from '@/ui/i18n'
@@ -14,19 +15,14 @@ import { ListPaper } from './paper'
 
 export function Receipts() {
   const { t, d, n, taka, date, months } = useUi()
-  const { source, can } = useSession()
+  const { can } = useSession()
   const [paper, print] = usePaper()
   const profile = useRows('settings').rows?.[0]
   const [{ from, to }, setRange] = useState(thisMonth)
-  const [state, setState] = useState<{ rows: WithId<Payment>[] | null; failed: boolean }>({ rows: null, failed: false })
   const [text, setText] = useState('')
   const [open, setOpen] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
-  useEffect(() => {
-    setState({ rows: null, failed: false })
-    if (!from || !to) return
-    return source.watchPayments({ from, to }, (rows) => setState({ rows, failed: false }), () => setState({ rows: null, failed: true }))
-  }, [source, from, to])
+  const state = usePayments({ from, to })
 
   const key = searchKey(text)
   const rows = state.rows?.filter((p) => !key || searchKey(`${p.name} ${p.studentId} ${p.id} ${p.reference}`).includes(key)) ?? null

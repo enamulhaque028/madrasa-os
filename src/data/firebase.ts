@@ -9,7 +9,8 @@ import {
 import { NO_ACCOUNT, changeCharges, discount, endDiscount, pay, unpay } from '@/domain/fees'
 import { todayInDhaka } from '@/domain/format'
 import { changeOf, counterOf, latestFirst, moneySummary, numberOf } from '@/domain/ledger'
-import { SCHEMAS, donorSchema, entrySchema, feeAccountSchema, memberSchema, paymentSchema, studentSchema, type AuditEntry, type CollectionName, type Entry, type FeeAccount, type Payment, type Student, type StudentFile, type WithId } from '@/domain/schemas'
+import { noticeNumber, noticeSummary } from '@/domain/notices'
+import { SCHEMAS, donorSchema, entrySchema, feeAccountSchema, memberSchema, noticeSchema, paymentSchema, studentSchema, type AuditEntry, type CollectionName, type Entry, type FeeAccount, type Payment, type Student, type StudentFile, type WithId } from '@/domain/schemas'
 import { ChangedError, type Account, type AuthState, type DataSource, type Unsubscribe } from './source'
 
 const accountOf = (u: User): Account => ({ email: (u.email ?? '').toLowerCase(), name: u.displayName ?? '', photo: u.photoURL })
@@ -75,17 +76,17 @@ function watchChanges(db: Firestore, name: CollectionName, onRows: (rows: WithId
 function readPayment(snap: Snap): WithId<Payment>[] {
   const parsed = paymentSchema.safeParse(snap.data())
   if (!parsed.success) console.error(`Skipped invalid record payments/${snap.id}`, parsed.error.issues)
-  return parsed.success ? [{ ...parsed.data, id: snap.id }] : []
+  return parsed.success ? [{ ...parsed.data, id: snap.id, updatedAt: dateOf(snap.get('at')) }] : []
 }
 function readEntry(snap: Snap): WithId<Entry>[] {
   const parsed = entrySchema.safeParse(snap.data())
   if (!parsed.success) console.error(`Skipped invalid record ledger/${snap.id}`, parsed.error.issues)
-  return parsed.success ? [{ ...parsed.data, id: snap.id }] : []
+  return parsed.success ? [{ ...parsed.data, id: snap.id, updatedAt: dateOf(snap.get('at')) }] : []
 }
 const newestFirst = (rows: WithId<Payment>[]) => rows.sort((a, b) => b.id.localeCompare(a.id))
 
 /** Collections whose records carry the time of their last change, for `watchChanges`. */
-const STAMPED: readonly string[] = ['students', 'studentFiles', 'donors']
+const STAMPED: readonly string[] = ['students', 'studentFiles', 'donors', 'notices']
 
 const refuseOffline = () => { if (navigator.onLine === false) throw new Error('offline') }
 
@@ -157,7 +158,7 @@ export function createSource(db: Firestore, email: string): DataSource {
   return {
     demo: false,
     watch(name, onData, onError) {
-      if (name === 'students' || name === 'feeAccounts' || name === 'donors') return watchChanges(db, name, (rows) => onData(rows as never), onError)
+      if (name === 'students' || name === 'feeAccounts' || name === 'donors' || name === 'notices') return watchChanges(db, name, (rows) => onData(rows as never), onError)
       return onSnapshot(collection(db, name), (snap) => onData(snap.docs.flatMap((d) => readRow(name, d) ?? []) as never), onError)
     },
     async save(name: CollectionName, id, data, summary) {
@@ -314,6 +315,47 @@ export function createSource(db: Firestore, email: string): DataSource {
     },
     async fundUsed(fundId) {
       return !(await getDocsFromServer(query(collection(db, 'ledger'), where('fundId', '==', fundId), take(1)))).empty
+    },
+    async pastMoney(from, to) {
+      const load = async <T>(name: string, day: string, read: (snap: Snap) => T[]): Promise<T[]> => {
+        const all = collection(db, name)
+        const some = query(all, where(day, '>=', from), where(day, '<=', to))
+        // These records only ever change by being cancelled, so a full copy plus the cancelled ones is up to date.
+        const [saved, count, cancelled] = await Promise.all([
+          getDocsFromCache(some).then((s) => s.docs, () => []),
+          getCountFromServer(some).then((c) => c.data().count),
+          getDocsFromServer(query(all, where('cancelledOn', '>=', from))),
+        ])
+        const docs = saved.length === count ? saved : (await getDocsFromServer(some)).docs
+        const newest = new Map(cancelled.docs.map((d) => [d.id, d]))
+        return docs.flatMap((d) => read(newest.get(d.id) ?? d))
+      }
+      const [payments, entries] = await Promise.all([load('payments', 'paidOn', readPayment), load('ledger', 'on', readEntry)])
+      return { payments, entries }
+    },
+    async saveNotice(id, data, seen) {
+      const clean = noticeSchema.omit({ number: true }).parse(data)
+      refuseOffline()
+      const ref = id ? doc(db, 'notices', id) : doc(collection(db, 'notices'))
+      const yy = todayInDhaka().slice(2, 4)
+      const counter = doc(db, 'counters', `notices-${yy}`)
+      let last = 0
+      return again(() => runTransaction(db, async (tx) => {
+        last = 0
+        const before = id ? await tx.get(ref) : null
+        if (before && (!before.exists() || dateOf(before.get('updatedAt'))?.getTime() !== seen?.getTime())) throw new ChangedError()
+        let number: string = before?.get('number') ?? ''
+        if (clean.state !== 'draft' && !number) {
+          last = ((await tx.get(counter)).get('last') ?? 0) + 1
+          number = noticeNumber(yy, last)
+          tx.set(counter, { last, notice: ref.id })
+        }
+        const log = newLog()
+        tx.set(ref, { ...clean, number, updatedAt: serverTimestamp(), auditId: log.id })
+        tx.set(log, entry(id ? 'update' : 'create', `notices/${ref.id}`, noticeSummary({ ...clean, number })))
+        return ref.id
+        // Only if someone else took the number meanwhile.
+      }), 10, async () => last > 0 && ((await getDocFromServer(counter)).get('last') ?? 0) >= last)
     },
     async studentPhoto(id) {
       return (await getDoc(doc(db, 'studentPhotos', id))).get('data') ?? ''

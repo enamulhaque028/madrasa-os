@@ -63,13 +63,13 @@ export function Trash() {
   const [busy, setBusy] = useState<string | null>(null)
   const lists = {
     sessions: useRows('sessions', 'trash'), classes: useRows('classes', 'trash'), funds: useRows('funds', 'trash'),
-    expenseCategories: useRows('expenseCategories', 'trash'), members: useRows('members', 'trash'), students: useRows('students', 'trash'), feePlans: useRows('feePlans', 'trash'), donors: useRows('donors', 'trash'),
+    expenseCategories: useRows('expenseCategories', 'trash'), members: useRows('members', 'trash'), students: useRows('students', 'trash'), feePlans: useRows('feePlans', 'trash'), donors: useRows('donors', 'trash'), notices: useRows('notices', 'trash'),
   } satisfies Record<Trashable, unknown>
   const all = Object.values(lists)
   if (all.some((l) => l.error)) return <Empty title={t('err.load')} />
   if (all.some((l) => !l.rows)) return <Loading />
   const rows = (Object.keys(lists) as Trashable[])
-    .flatMap((collection) => lists[collection].rows!.map((r) => ({ collection, id: r.id, name: 'name' in r ? r.name : `${r.nameBn} (${d(r.id)})`, at: r.deletedAt! })))
+    .flatMap((collection) => lists[collection].rows!.map((r) => ({ collection, id: r.id, name: 'name' in r ? r.name : 'title' in r ? r.title : `${r.nameBn} (${d(r.id)})`, at: r.deletedAt! })))
     .sort((a, b) => b.at.getTime() - a.at.getTime())
   if (!rows.length) return <Empty title={t('trash.empty')} />
 

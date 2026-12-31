@@ -65,11 +65,8 @@ Task by task: `docs/TASKS.md`. Things to know:
   - Live Firebase project `madrasa-os` (Mumbai, Spark plan) is connected and its rules are published. Google sign-in
     and saving were confirmed there on 2026-12-30. It runs on the developer's account and is for **development and client demos**
     until delivery, when the owner gives the real account (`docs/TASKS.md`, D1). Add invented data there as needed. Publish `firestore.rules` there by hand whenever
-    it changes (last published 2026-12-31, with donations and expenses).
+    it changes (last published 2026-12-31, with notices).
   - Online since 2026-12-31: https://enamulhaque028.github.io/madrasa-os/. **Every push to `main` publishes the site.**
-  - The dashboard shows **invented figures in the demo only**
-    (`src/features/preview/sample.ts`). Replace each as its phase is built, then delete that folder.
-  - With real sign-in, unbuilt pages show "not built yet".
 - **Phase 2 (students and ID cards): built** 2026-12-31, waiting for the owner's review: records, photo, documents, Excel, moving a class
   up, ID cards on A4. The database holds 15 invented students, an invented logo and signature, and two sessions.
 - **Phase 3 (fees): built** 2026-12-31, waiting for the owner's review: fee rates, automatic monthly fees, discounts, payments, receipts, slips,
@@ -77,4 +74,6 @@ Task by task: `docs/TASKS.md`. Things to know:
 - **Phase 4 (donations, income, expenses): built** 2026-12-31, waiting for the owner's review: donors, receipts, vouchers, fund balances,
   reports, cancelling.
   Fees count in the fund chosen in Settings, Funds.
-- **Next:** Phase 5, notices and dashboard.
+- **Phase 5 (notices, dashboard): built** 2026-12-31, waiting for the owner's review: notices with number, letterhead and three dates;
+  dashboard from real records.
+- **Next:** Phase 6, backup and launch. Start only when the owner says so.

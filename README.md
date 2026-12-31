@@ -17,13 +17,14 @@ saved. Signing in with Google is only for approved staff.
   payment slips, dues and receipt lists for paper and Excel, cancelling with a reason, balance check
 - **Donations, income and expenses:** donor list and statements, numbered receipts and vouchers, a balance for every fund,
   reports by date for paper and Excel
+- **Notices:** draft, publish with a number, archive; printed on the madrasa's letterhead with English, Bangla and Hijri dates
+- **Dashboard:** today's and this month's income, dues, six months of income and expenses, fund balances, latest receipts and notices
 - **New session:** move a class up together, with new rolls
 - **Settings:** madrasa details, logo, signature, sessions, classes, funds, expense heads, staff and their roles
 - **Safety:** deleted records go to a Trash and can be restored; every change is logged
 - Computer, tablet and phone; light and dark
 
-Next: notices, a dashboard with real figures, and backup. Pages not built yet show a preview in the demo or
-say so. Progress is in the [task list](docs/TASKS.md).
+Next: backup to Google Drive. Progress is in the [task list](docs/TASKS.md).
 
 ## Run it on your computer
 

@@ -13,7 +13,7 @@ import { FeePlans } from '@/features/fees/FeePlans'
 import { RecordForm, type FieldSpec } from './RecordForm'
 import { DeleteDialog, Trash } from './Trash'
 
-type ListName = Exclude<Trashable, 'students' | 'feePlans' | 'donors'>
+type ListName = Exclude<Trashable, 'students' | 'feePlans' | 'donors' | 'notices'>
 type Tab = 'profile' | 'feePlans' | ListName | 'trash' | 'audit'
 const TABS: Tab[] = ['profile', 'sessions', 'classes', 'feePlans', 'funds', 'expenseCategories', 'members', 'trash', 'audit']
 const ADMIN_TABS: Tab[] = ['members', 'trash', 'audit']
