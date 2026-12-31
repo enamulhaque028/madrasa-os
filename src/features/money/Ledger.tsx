@@ -8,6 +8,7 @@ import { ListPaper } from '@/features/fees/paper'
 import { DateRange, thisMonth } from '@/ui/DateRange'
 import { Empty, Loading, Tag } from '@/ui/components'
 import { useUi } from '@/ui/i18n'
+import { latest } from '@/ui/latest'
 import { usePaper } from '@/ui/paper'
 import { EntryForm } from './EntryForm'
 import { EntryModal } from './EntryModal'
@@ -65,7 +66,7 @@ export function Ledger({ kind }: { kind: EntryKind }) {
     cols={[{ title: number }, { title: t('fee.date') }, ...(kind === 'donation' ? [] : [{ title: t('led.head') }]), { title: who }, { title: t('led.fund') }, { title: t('led.note') }, { title: t('fee.amount'), right: true }]}
     rows={rows!.map((e) => [d(e.id), date(e.on), ...(kind === 'donation' ? [] : [what(e)]), nameOf(e), e.fundName, e.note, e.cancelledOn ? t('fee.cancelled') : n(e.amount)])} />)
   const excel = async () => {
-    const { download, makeExcel } = await import('@/ui/excel')
+    const { download, makeExcel } = await latest(import('@/ui/excel'))
     download(makeExcel(title, t('xl.lists'), [{ title: number, width: 14 }, { title: t('fee.date'), width: 13, kind: 'date' }, { title: t('led.head'), width: 26 }, { title: who, width: 28 }, { title: t('led.fund'), width: 20 }, { title: t('led.note'), width: 32 }, { title: t('fee.method'), width: 12 }, { title: t('fee.reference'), width: 20 }, { title: t('fee.amount'), width: 12, kind: 'number' }, { title: t('fee.cancelled'), width: 30 }],
       rows!.map((e) => [e.id, e.on, what(e), nameOf(e), e.fundName, e.note, t(`fee.${e.method}`), e.reference, e.cancelledOn ? 0 : e.amount, e.cancelReason ?? ''])), `${title} ${range.from}_${range.to}.xlsx`)
   }

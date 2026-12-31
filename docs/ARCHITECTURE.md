@@ -96,6 +96,10 @@ what would lie in the future. Tests pass a fixed day to `createDemoSource`.
 **Printing.** `usePaper` (`ui/paper.tsx`) prints any document alone. Hand it everything it shows: data loaded inside arrives too late.
 `ListPaper` in `features/fees/paper.tsx` prints any list with the madrasa's heading.
 
+**After an update.** Publishing removes the files of the version before, and a browser may keep the old page for ten minutes. Load
+every on-demand part as `latest(import('...'))` (`ui/latest.ts`): if the part is gone and the site serves a newer version, the
+page reloads itself once.
+
 **Large collections.** `watchChanges` in `data/firebase.ts` starts from the copy on the computer, downloads only records
 whose `updatedAt` is newer, then compares the server's count with its own and reloads everything if they differ. Use it for
 any collection that grows into the hundreds. Pictures are shrunk in the browser (`ui/image.ts`): a record holds 1 MB at most.

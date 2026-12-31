@@ -7,6 +7,7 @@ import { whatFor } from '@/features/fees/ReceiptList'
 import { DateRange, thisMonth } from '@/ui/DateRange'
 import { Empty, Loading, PageHeader, Tag } from '@/ui/components'
 import { isKey, useUi } from '@/ui/i18n'
+import { latest } from '@/ui/latest'
 import { usePaper } from '@/ui/paper'
 import { ReportPaper, useWhat, type Block } from './paper'
 import { useBalances, useMoney, usePayments } from './useMoney'
@@ -50,7 +51,7 @@ export function Reports() {
   }
   const view = ready ? build() : null
   const excel = async () => {
-    const { download, makeExcel } = await import('@/ui/excel')
+    const { download, makeExcel } = await latest(import('@/ui/excel'))
     const name = (id: string) => now.rows!.find((b) => b.fund.id === id)?.fund.name ?? ''
     const lines = [
       ...fees.rows!.filter((p) => !p.cancelledOn).map((p) => ({ on: p.paidOn, cells: [p.id, t('rep.fees'), name(now.feeFundId), `${p.name} (${p.studentId})`, whatFor(p, months), p.amount, '', ''] })),

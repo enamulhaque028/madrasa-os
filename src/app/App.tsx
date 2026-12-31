@@ -21,6 +21,7 @@ import { StudentsExcel } from '@/features/students/StudentsExcel'
 import { Students } from '@/features/students/Students'
 import { Loading, ToastHost } from '@/ui/components'
 import { UiContext } from '@/ui/i18n'
+import { latest } from '@/ui/latest'
 import { SessionContext, type Ready } from './session'
 import { Shell } from './Shell'
 
@@ -47,7 +48,7 @@ function Access() {
   useEffect(() => {
     if (!firebaseConfig || firebase.current) return
     const config = firebaseConfig
-    import('@/data/firebase').then(
+    latest(import('@/data/firebase')).then(
       (m) => { firebase.current ??= m.startFirebase(config, setState) },
       () => setState({ status: 'error', account: null, message: 'load' }),
     )

@@ -808,3 +808,56 @@ test('the demo still looks lived in after the new year', async ({ page }) => {
   await expect(main.getByText('আজকের আয়', { exact: true }).locator('+ *')).toHaveText('৳৬,০০০')
   await expect(main.getByRole('button', { name: /জানুয়ারি ২০২৭: আয় ৳[১-৯]/ })).toBeVisible()
 })
+
+// ---- after the site is updated ----
+/** The first `times` openings of the page are from before an update: the server already has a newer page, and `part` is gone. */
+async function outdated(page: Page, part: RegExp, times: number) {
+  const seen = { opened: 0 }
+  await page.route(/localhost:4179\/(\?.*)?$/, async (route) => {
+    if (route.request().resourceType() === 'document') { seen.opened++; return route.continue() }
+    const html = await (await route.fetch()).text()
+    await route.fulfill({ contentType: 'text/html', body: seen.opened <= times ? html.replace(/index-[\w-]+\.js/, 'index-newer.js') : html })
+  })
+  await page.route(part, (route) => (seen.opened <= times ? route.fulfill({ status: 404 }) : route.continue()))
+  await page.goto('about:blank')
+  await page.goto('/')
+  return seen
+}
+const signIn = (page: Page) => page.getByRole('button', { name: 'Google দিয়ে সাইন ইন' })
+const noConnection = (page: Page) => page.getByText('সংযোগ করা যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।')
+/** The missing file itself is reported in the console. */
+const onlyMissingFiles = () => { expect(problems.filter((p) => !p.includes('404'))).toEqual([]); problems = [] }
+
+test('a page from before an update reloads itself once', async ({ page }) => {
+  const seen = await outdated(page, /firebase-[\w-]+\.js$/, 1)
+  await expect(signIn(page)).toBeVisible()
+  expect(seen.opened).toBe(2)
+  await expect(noConnection(page)).toBeHidden()
+  onlyMissingFiles()
+})
+test('a page that stays outdated shows the message and does not keep reloading', async ({ page }) => {
+  const seen = await outdated(page, /firebase-[\w-]+\.js$/, 99)
+  await expect(noConnection(page)).toBeVisible()
+  await page.waitForTimeout(1500)
+  expect(seen.opened).toBe(2)
+  onlyMissingFiles()
+})
+test('a failed connection without an update does not reload', async ({ page }) => {
+  const seen = await outdated(page, /firebase-[\w-]+\.js$/, 0)
+  await expect(signIn(page)).toBeVisible()
+  await page.route(/firebase-[\w-]+\.js$/, (route) => route.fulfill({ status: 404 }))
+  await page.goto('about:blank')
+  await page.goto('/')
+  await expect(noConnection(page)).toBeVisible()
+  expect(seen.opened).toBe(2)
+  onlyMissingFiles()
+})
+test('an Excel button on a page left open during an update brings the new version', async ({ page }) => {
+  const seen = await outdated(page, /excel-[\w-]+\.js$/, 1)
+  await page.getByRole('button', { name: 'নমুনা দেখুন' }).click()
+  await go(page, '/fees/dues')
+  await page.getByRole('main').getByRole('button', { name: 'এক্সেল' }).click()
+  await expect(signIn(page)).toBeVisible()
+  expect(seen.opened).toBe(2)
+  onlyMissingFiles()
+})

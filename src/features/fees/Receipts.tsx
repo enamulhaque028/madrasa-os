@@ -8,6 +8,7 @@ import { usePayments } from '@/features/money/useMoney'
 import { DateRange, thisMonth } from '@/ui/DateRange'
 import { Empty, Loading, Modal } from '@/ui/components'
 import { useUi } from '@/ui/i18n'
+import { latest } from '@/ui/latest'
 import { usePaper } from '@/ui/paper'
 import { ReceiptModal } from './Receipt'
 import { ReceiptList, whatFor } from './ReceiptList'
@@ -34,7 +35,7 @@ export function Receipts() {
   const list = () => rows && print(<ListPaper profile={profile} title={t('fee.receipts')} sub={span} total={taka(total)} cols={[{ title: t('fee.receiptNo') }, { title: t('fee.date') }, { title: t('f.name') }, { title: t('stu.class') }, { title: t('fee.item') }, { title: t('fee.method') }, { title: t('fee.amount'), right: true }]}
     rows={rows.map((p) => [d(p.id), date(p.paidOn), p.name, p.className, whatFor(p, months), t(`fee.${p.method}`), p.cancelledOn ? t('fee.cancelled') : n(p.amount)])} />)
   const excel = async () => {
-    const { download, makeExcel } = await import('@/ui/excel')
+    const { download, makeExcel } = await latest(import('@/ui/excel'))
     download(makeExcel(t('fee.receipts'), t('xl.lists'), [{ title: t('fee.receiptNo'), width: 14 }, { title: t('fee.date'), width: 13, kind: 'date' }, { title: t('stu.id'), width: 11 }, { title: t('f.name'), width: 28 }, { title: t('stu.class'), width: 18 }, { title: t('fee.item'), width: 50 }, { title: t('fee.method'), width: 12 }, { title: t('fee.reference'), width: 20 }, { title: t('fee.amount'), width: 12, kind: 'number' }, { title: t('fee.cancelled'), width: 30 }],
       rows!.map((p) => [p.id, p.paidOn, p.studentId, p.name, p.className, whatFor(p, months), t(`fee.${p.method}`), p.reference, p.cancelledOn ? 0 : p.amount, p.cancelReason ?? ''])), `${t('fee.receipts')} ${from}_${to}.xlsx`)
   }

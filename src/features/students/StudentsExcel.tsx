@@ -11,6 +11,7 @@ import { BackButton, Empty, Loading, PageHeader } from '@/ui/components'
 import type { Column } from '@/ui/excel'
 import { useToast } from '@/ui/toast'
 import { dictionaries, isKey, useUi, type Key } from '@/ui/i18n'
+import { latest } from '@/ui/latest'
 import { Progress, useInParts } from './inParts'
 import { SHOW_LABELS } from './Students'
 
@@ -53,7 +54,7 @@ function useSheet() {
   const toast = useToast()
   return async (fileName: string, columns: Column[], rows: Cell[][]) => {
     try {
-      const { download, makeExcel } = await import('@/ui/excel')
+      const { download, makeExcel } = await latest(import('@/ui/excel'))
       download(makeExcel(t('nav.students'), t('xl.lists'), columns, rows), `${fileName}.xlsx`)
     } catch {
       toast(t('err.save'), 'bad')
@@ -85,7 +86,7 @@ function AddMany({ students, classes, sessions }: All) {
     if (!file) return
     setReading(true); setProblem(''); setResult(null)
     try {
-      const { readExcel } = await import('@/ui/excel')
+      const { readExcel } = await latest(import('@/ui/excel'))
       const checked = checkSheet(await readExcel(file), WORDS, { students, classes, sessions, today: todayInDhaka() })
       if ('missing' in checked) setProblem(`${t('xl.missing')} ${checked.missing.map((f) => t(TITLES[f])).join(', ')}`)
       else if (!checked.good.length && !checked.bad.length && !checked.already) setProblem(t('xl.nothing'))

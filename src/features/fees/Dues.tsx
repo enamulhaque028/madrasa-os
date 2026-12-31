@@ -6,6 +6,7 @@ import { groupLines, inOrder, left } from '@/domain/fees'
 import { todayInDhaka } from '@/domain/format'
 import { Empty, Loading, Tag } from '@/ui/components'
 import { useUi } from '@/ui/i18n'
+import { latest } from '@/ui/latest'
 import { usePaper } from '@/ui/paper'
 import { useAccounts } from './MonthlyFees'
 import { ListPaper, SlipSheets, type Due } from './paper'
@@ -34,7 +35,7 @@ export function Dues() {
   const list = () => print(<ListPaper profile={profile} title={t('fee.dues')} sub={heading} total={taka(total)} cols={[{ title: t('stu.class') }, { title: t('stu.roll') }, { title: t('f.name') }, { title: t('f.phone') }, { title: t('fee.item') }, { title: t('stu.due'), right: true }]}
     rows={rows.map((r) => [r.className, d(r.student.roll), r.student.nameBn, phone(r.student.phone), what(r), n(r.account.due)])} />)
   const excel = async () => {
-    const { download, makeExcel } = await import('@/ui/excel')
+    const { download, makeExcel } = await latest(import('@/ui/excel'))
     download(makeExcel(t('fee.dues'), t('xl.lists'), [{ title: t('stu.id'), width: 11 }, { title: t('f.name'), width: 28 }, { title: t('stu.class'), width: 18 }, { title: t('stu.roll'), width: 8, kind: 'number' }, { title: t('f.phone'), width: 15 }, { title: t('fee.item'), width: 50 }, { title: t('stu.due'), width: 12, kind: 'number' }],
       rows.map((r) => [r.student.id, r.student.nameBn, r.className, r.student.roll, r.student.phone, what(r), r.account.due])), `${t('fee.dues')} ${todayInDhaka()}.xlsx`)
   }
