@@ -50,7 +50,8 @@ export async function openStage({ base, out, voice, touch }) {
   await page.route('**/phone-stage.html', (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body: `<body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;gap:110px;background:#0a3d2e;color:#fff;font-family:'Hind Siliguri','Kohinoor Bangla'"><div style="width:380px"><p style="color:#e2b95b;font-size:22px;font-weight:600;margin:0">মোবাইলে</p><h1 style="font-size:46px;line-height:1.35;margin:8px 0">হাতের মুঠোয় পুরো মাদ্রাসা</h1><p style="font-size:21px;color:#cfe3da;line-height:1.7">একই ঠিকানা, একই তথ্য।</p></div><div style="background:#111;padding:12px;border-radius:44px;box-shadow:0 20px 60px rgba(0,0,0,.45)"><iframe src="./" style="width:330px;height:664px;border:0;border-radius:33px;background:#fff;display:block"></iframe></div>` }))
   await page.goto(base)
   await page.evaluate(() => document.fonts.ready)
-  const film = (name, ...args) => page.evaluate(([n, a]) => window.film[n](...a), [name, args])
+  const clicks = []
+  const film = (name, ...args) => { if (name === 'click') clicks.push(Date.now() / 1000); return page.evaluate(([n, a]) => window.film[n](...a), [name, args]) }
 
   fs.rmSync(out, { recursive: true, force: true })
   fs.mkdirSync(out, { recursive: true })
@@ -145,7 +146,7 @@ export async function openStage({ base, out, voice, touch }) {
       const text = kept.map((f, i) => `file '${f.file}'\nduration ${Math.max(0.001, (kept[i + 1]?.at ?? end) - f.at).toFixed(4)}`).join('\n')
       fs.writeFileSync(`${out}/frames.txt`, `${text}\nfile '${kept.at(-1).file}'\n`)
       const gaps = kept.slice(1).map((f, i) => f.at - kept[i].at).filter((g) => g < 0.2)
-      const cut = { rate: Math.round(gaps.length / gaps.reduce((a, g) => a + g, 0)), seconds: end - first, sounds: sounds.map((s) => ({ ...s, at: s.at - first })) }
+      const cut = { rate: Math.round(gaps.length / gaps.reduce((a, g) => a + g, 0)), seconds: end - first, sounds: sounds.map((s) => ({ ...s, at: s.at - first })), clicks: clicks.map((t) => t - first) }
       fs.writeFileSync(`${out}/cut.json`, JSON.stringify(cut, null, 1))
       return cut
     },

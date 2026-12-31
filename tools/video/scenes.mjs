@@ -4,7 +4,8 @@ import { wait } from './stage.mjs'
 
 export function scenes(papers) {
   const sheet = (name, wide) => ({ file: `${papers}/${name}`, wide })
-  const picture = (name) => { const f = `${papers}/${name}.png`; return fs.existsSync(f) ? `data:image/png;base64,${fs.readFileSync(f).toString('base64')}` : '' }
+  // While the papers are still being made (FAST), one may be missing and an empty picture stands in; the film itself needs it.
+  const picture = (name) => { const f = `${papers}/${name}.png`; return process.env.FAST && !fs.existsSync(f) ? 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7' : `data:image/png;base64,${fs.readFileSync(f).toString('base64')}` }
   const common = (s) => {
     const p = s.page, main = p.getByRole('main'), dialog = p.getByRole('dialog')
     const menu = (name) => p.getByRole('navigation').first().getByRole('link', { name, exact: true })

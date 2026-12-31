@@ -6,10 +6,10 @@ const dir = `${process.argv[2]}/voice`
 const out = {}
 fs.mkdirSync(`${dir}/lines`, { recursive: true })
 const textOf = (id, i) => ({ id, i, text: CHAPTERS.find((c) => c.id === id).lines[i] })
-for (const take of [...TAKES, 'again']) {
-  const again = take === 'again'
+for (const take of [...TAKES, ...Object.keys(AGAIN)]) {
+  const again = AGAIN[take]
   const raw = `${dir}/raw/${again ? take : take.join('-')}.wav`
-  const lines = again ? AGAIN.map(([id, i]) => textOf(id, i)) : take.flatMap((id) => CHAPTERS.find((c) => c.id === id).lines.map((_, i) => textOf(id, i)))
+  const lines = again ? again.map(([id, i]) => textOf(id, i)) : take.flatMap((id) => CHAPTERS.find((c) => c.id === id).lines.map((_, i) => textOf(id, i)))
   if (!fs.existsSync(raw)) { console.log('missing', raw); if (!again) for (const id of take) out[id] = lines.filter((l) => l.id === id).map((l) => ({ file: '', seconds: l.text.length / 13.5 })); continue }
   const log = spawnSync('ffmpeg', ['-hide_banner', '-i', raw, '-af', 'silencedetect=noise=-40dB:d=0.1', '-f', 'null', '-']).stderr.toString()
   const total = Number(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', raw]).stdout)
