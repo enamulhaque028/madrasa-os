@@ -69,7 +69,7 @@ the finished product. **Agents: when the product is ready to deliver, remind the
 | 3.3 | Automatic monthly fees; exam, admission and other fees | ✅ |
 | 3.4 | Take payment: full, part or advance | ✅ |
 | 3.5 | Unique receipt numbers with several staff at once | ✅ |
-| 3.6 | Payment slip and receipt: print and PDF | ✅ |
+| 3.6 | Payment slip (all, one class or one student) and receipt: print and PDF | ✅ |
 | 3.7 | Dues list and payment history | ✅ |
 | 3.8 | Cancel a payment with a reason; balance check tool | ✅ |
 | 3.9 | Tests and documents (done), owner review | ⏳ |

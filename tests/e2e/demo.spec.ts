@@ -300,14 +300,22 @@ test('an admin gives a standing discount and ends it', async ({ page }) => {
 
 test('dues print as slips and a list, and go to Excel', async ({ page }, info) => {
   await go(page, '/fees/dues')
-  await expect(page.getByRole('button', { name: 'স্লিপ প্রিন্ট' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'সব স্লিপ প্রিন্ট' })).toBeVisible()
   const many = await page.getByRole('main').getByRole('listitem').count()
   expect(many).toBeGreaterThan(4)
   await page.evaluate(() => { window.print = () => {} })
-  await page.getByRole('button', { name: 'স্লিপ প্রিন্ট' }).click()
+  await page.getByRole('button', { name: 'সব স্লিপ প্রিন্ট' }).click()
   await expect(page.locator('.slip-page article')).toHaveCount(many)
   expect(await paper(page, info, 'slips')).toBe(Math.ceil(many / 4))
   for (const over of await page.locator('.slip-page article').evaluateAll((l) => l.map((e) => e.scrollHeight - e.clientHeight))) expect(over).toBeLessThanOrEqual(1)
+  // One student's slip alone, from that student's own row.
+  const row = page.getByRole('main').getByRole('listitem').nth(1)
+  const name = (await row.getByRole('button', { name: /^স্লিপ প্রিন্ট: / }).getAttribute('aria-label'))!.split(': ')[1]!
+  await row.getByRole('button', { name: /^স্লিপ প্রিন্ট: / }).click()
+  await expect(page.locator('.slip-page article')).toHaveCount(1)
+  await expect(page.locator('.slip-page article')).toContainText(name)
+  await expect(page).toHaveURL(/fees\/dues/)
+  expect(await paper(page, info, 'slip-one')).toBe(1)
   await page.getByRole('button', { name: 'তালিকা প্রিন্ট' }).click()
   await expect(page.locator('.print-root')).toContainText('নমুনা দারুল উলূম মাদ্রাসা')
   expect(await paper(page, info, 'dues-list')).toBe(1)

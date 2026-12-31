@@ -52,10 +52,10 @@ export function Dues() {
       <div className="card overflow-hidden">
         {!rows.length ? <Empty title={t('fee.duesNone')} /> : (
           <ul className="divide-y divide-line">{rows.map((r) => (
-            <li key={r.student.id}><Link to={can('money.write') ? `/fees?student=${r.student.id}` : `/students/${r.student.id}`} className="flex min-h-[68px] items-center gap-3 px-4 py-2.5 hover:bg-sunk/60 sm:px-5">
+            <li key={r.student.id} className="flex items-center hover:bg-sunk/60"><Link to={can('money.write') ? `/fees?student=${r.student.id}` : `/students/${r.student.id}`} className="flex min-h-[68px] min-w-0 flex-1 items-center gap-3 py-2.5 pl-4 sm:pl-5">
               <span className="min-w-0 flex-1"><span className="font-semibold">{r.student.nameBn}</span>{r.student.leftOn && <span className="ml-2"><Tag tone="bad">{t('stu.left')}</Tag></span>}<span className="block text-sm text-soft">{r.className} · {t('stu.roll')} {d(r.student.roll)} · {phone(r.student.phone)}</span><span className="block text-sm text-soft">{what(r)}</span></span>
               <b className="text-lg">{taka(r.account.due)}</b><ChevronRight size={18} className="shrink-0 text-soft max-sm:hidden" aria-hidden />
-            </Link></li>
+            </Link><button type="button" className="btn-icon mx-1 shrink-0 sm:mx-2" title={t('fee.slip')} aria-label={`${t('fee.slip')}: ${r.student.nameBn}`} onClick={() => print(<SlipSheets profile={profile} rows={[r]} />)}><Printer size={18} aria-hidden /></button></li>
           ))}</ul>
         )}
       </div>
