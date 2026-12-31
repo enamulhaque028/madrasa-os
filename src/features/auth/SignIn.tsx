@@ -46,7 +46,8 @@ export function NotMember({ email, onSignOut }: { email: string; onSignOut: () =
   const { t } = useUi()
   return <Gate><div className="text-center"><h2 className="text-xl font-bold">{t('auth.notMember')}</h2><p className="mt-2 text-soft">{t('auth.notMemberHelp')}</p><p className="my-4 break-all rounded-xl bg-sunk px-4 py-3 font-semibold">{email}</p><button type="button" className="btn-main w-full" onClick={onSignOut}>{t('auth.other')}</button></div></Gate>
 }
-export function ConnectionError() {
+/** With an account signed in there is a way to change it, so that nobody is stuck on this screen. */
+export function ConnectionError({ onSignOut }: { onSignOut: (() => void) | null }) {
   const { t } = useUi()
-  return <Gate><div className="text-center"><p role="alert" className="mb-4 font-semibold">{t('auth.connection')}</p><button type="button" className="btn-main w-full" onClick={() => location.reload()}>{t('ui.retry')}</button></div></Gate>
+  return <Gate><div className="text-center"><p role="alert" className="mb-4 font-semibold">{t('auth.connection')}</p><button type="button" className="btn-main w-full" onClick={() => location.reload()}>{t('ui.retry')}</button>{onSignOut && <button type="button" className="btn-quiet mt-3 w-full" onClick={onSignOut}>{t('auth.other')}</button>}</div></Gate>
 }

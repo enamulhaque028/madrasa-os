@@ -18,6 +18,8 @@ tests/e2e     browser journeys on the production build
 1. `App` starts Firebase (loaded on demand) or offers the demo.
 2. After Google sign-in, `data/firebase.ts` watches `members/{email}`. Active member: open the app.
    Otherwise: "no access". Removing someone takes effect while their app is open.
+   "Not on the list" counts only when the server says it: on a second visit Firestore first gives the same answer from the
+   copy on the computer. If the server is silent for 10 seconds, the connection message appears, with a way to change account.
 3. Screens call `useRows('funds')` for live rows and `source.save(...)` to write. They cannot tell the live
    source from the demo.
 4. Signing out clears the offline copy, because office computers are shared.

@@ -396,20 +396,32 @@ export function startFirebase(config: FirebaseOptions, onState: (s: AuthState) =
     onState({ status: 'loading' })
     const source = createSource(db, account.email)
     // Watched, not read once: removing someone takes effect while their app is open.
-    stopMember = onSnapshot(
+    let shown = ''
+    let waiting: ReturnType<typeof setTimeout> | undefined
+    const stop = onSnapshot(
       doc(db, 'members', account.email),
+      // Without this, "not on the list" from the copy on this computer is never followed by the server's same answer.
+      { includeMetadataChanges: true },
       (snap) => {
+        clearTimeout(waiting)
+        if (snap.metadata.fromCache && !snap.exists()) {
+          // The copy may be old: the server decides. The message is for when it does not answer.
+          waiting = setTimeout(() => { shown = ''; onState({ status: 'error', account, message: 'offline' }) }, 10_000)
+          return
+        }
+        const now = JSON.stringify(snap.data() ?? null)
+        if (now === shown) return
+        shown = now
         const parsed = memberSchema.safeParse(snap.data())
         if (parsed.success && parsed.data.active && snap.get('deletedAt') === undefined) {
           onState({ status: 'ready', account, member: { ...parsed.data, id: snap.id }, source })
-        } else if (!snap.metadata.fromCache || snap.exists()) {
-          onState({ status: 'notMember', account })
         } else {
-          onState({ status: 'error', account, message: 'offline' })
+          onState({ status: 'notMember', account })
         }
       },
-      (e) => onState(e.code === 'permission-denied' ? { status: 'notMember', account } : { status: 'error', account, message: e.message }),
+      (e) => { clearTimeout(waiting); onState(e.code === 'permission-denied' ? { status: 'notMember', account } : { status: 'error', account, message: e.message }) },
     )
+    stopMember = () => { clearTimeout(waiting); stop() }
   })
 
   return {

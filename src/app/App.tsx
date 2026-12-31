@@ -64,7 +64,7 @@ function Access() {
   if (session) return <SessionContext.Provider value={session}><Screens member={session.member} /></SessionContext.Provider>
   if (state.status === 'loading') return <Gate><Loading /></Gate>
   if (state.status === 'notMember') return <NotMember email={state.account.email} onSignOut={signOut} />
-  if (state.status === 'error') return <ConnectionError />
+  if (state.status === 'error') return <ConnectionError onSignOut={state.account && signOut} />
   return <SignIn onGoogle={firebaseConfig ? () => firebase.current?.signIn() ?? Promise.reject(new Error('not ready')) : null} onDemo={openDemo} />
 }
 
