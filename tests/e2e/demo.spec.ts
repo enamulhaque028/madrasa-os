@@ -229,6 +229,8 @@ const totalDue = (page: Page) => page.getByRole('main').getByText('মোট', {
 test('a part payment pays the oldest fee, and gives a receipt', async ({ page }, info) => {
   await go(page, '/fees')
   await page.getByRole('searchbox').fill('260005')
+  // The list narrows a moment after typing.
+  await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(1)
   await page.getByRole('main').getByRole('listitem').getByRole('link').click()
   await expect(totalDue(page)).toHaveText('৳১১,০০০')
   await page.getByRole('checkbox', { name: /পরীক্ষার ফি/ }).uncheck({ force: true })
