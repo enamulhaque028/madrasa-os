@@ -4,6 +4,7 @@ import { todayInDhaka } from '@/domain/format'
 import { changeOf, counterOf, fundTotals, latestFirst, moneySummary, numberOf } from '@/domain/ledger'
 import { noticeNumber, noticeSummary } from '@/domain/notices'
 import type { AuditEntry, CollectionName, Collections, Donor, Entry, FeeAccount, FeePlan, Notice, Payment, Student, StudentFile, WithId } from '@/domain/schemas'
+import { SAMPLE_LOGO, SAMPLE_SIGNATURE, samplePhoto, sampleThumb } from './demoPictures'
 import { ChangedError, type DataSource } from './source'
 
 type Store = { [C in CollectionName]: WithId<Collections[C]>[] }
@@ -15,8 +16,20 @@ const NAMES: [string, string][] = [
   ['উসমান গনি', 'Usman Gani'], ['হামযা রহমান', 'Hamza Rahman'], ['আবু বকর সিদ্দীক', 'Abu Bakar Siddiq'], ['সালমান ফারসি', 'Salman Farsi'],
   ['বিলাল হোসাইন', 'Bilal Hossain'], ['মাহমুদুল হাসান', 'Mahmudul Hasan'], ['তালহা যুবায়ের', 'Talha Zubair'], ['আনাস মালিক', 'Anas Malik'],
   ['মুআয ইসলাম', 'Muaz Islam'], ['সুফিয়ান সাওরী', 'Sufyan Sawri'], ['নোমান আহমাদ', 'Noman Ahmad'], ['যায়েদ কারীম', 'Zayed Karim'],
+  ['ফয়সাল আহমাদ', 'Faisal Ahmad'], ['রাকিবুল ইসলাম', 'Rakibul Islam'], ['জুনায়েদ হাবীব', 'Junayed Habib'], ['সাঈদ আনোয়ার', 'Sayeed Anwar'],
+  ['মাহফুজুর রহমান', 'Mahfuzur Rahman'], ['নাঈম হাসান', 'Nayeem Hasan'], ['খালিদ সাইফুল্লাহ', 'Khalid Saifullah'], ['আরিফ বিল্লাহ', 'Arif Billah'],
+  ['তাওহীদুল ইসলাম', 'Tawhidul Islam'], ['ইমরান হোসাইন', 'Imran Hossain'], ['আব্দুর রহমান', 'Abdur Rahman'], ['মুসা কালিম', 'Musa Kalim'],
+  ['হাসান মাহমুদ', 'Hasan Mahmud'], ['ইলিয়াস আহমাদ', 'Ilyas Ahmad'], ['যাকারিয়া হোসাইন', 'Zakaria Hossain'], ['ইয়াহইয়া খান', 'Yahya Khan'],
+  ['শাহাদাত হোসাইন', 'Shahadat Hossain'], ['মাসরুর আহমাদ', 'Masrur Ahmad'], ['আশরাফ আলী', 'Ashraf Ali'], ['রায়হান কবীর', 'Raihan Kabir'],
+  ['সাদমান সাকিব', 'Sadman Sakib'], ['তামীম হাসান', 'Tamim Hasan'], ['আবু তালহা', 'Abu Talha'], ['মিকদাদ রহমান', 'Miqdad Rahman'],
+  ['উবায়দুল্লাহ', 'Ubaidullah'], ['সাইফুল ইসলাম', 'Saiful Islam'], ['মুস্তাফিজুর রহমান', 'Mustafizur Rahman'], ['নাফিস ইকবাল', 'Nafis Iqbal'],
+  ['আদনান সামী', 'Adnan Sami'], ['রিদওয়ানুল হক', 'Ridwanul Haque'], ['হুযাইফা আহমাদ', 'Huzaifa Ahmad'], ['মাহদী হাসান', 'Mahdi Hasan'],
 ]
-const FATHERS = ['আব্দুর রহীম', 'নূরুল ইসলাম', 'শফিকুর রহমান', 'কামাল উদ্দীন', 'জহিরুল হক']
+const FATHERS = ['আব্দুর রহীম', 'নূরুল ইসলাম', 'শফিকুর রহমান', 'কামাল উদ্দীন', 'জহিরুল হক', 'মোস্তফা কামাল', 'আবুল কাশেম', 'সিরাজুল ইসলাম', 'হাবিবুর রহমান', 'আলমগীর হোসাইন', 'ফজলুল হক']
+const MOTHERS = ['ফাতেমা বেগম', 'আয়েশা খাতুন', 'রহিমা বেগম', 'সালমা আক্তার', 'মরিয়ম বেগম', 'হালিমা খাতুন', 'নাসরীন আক্তার']
+const PLACES = ['রোড ৩, মিরপুর, ঢাকা', 'পূর্ব বাজার, সাভার, ঢাকা', 'স্টেশন রোড, টঙ্গী, গাজীপুর', 'কলেজ পাড়া, নরসিংদী', 'মধ্যপাড়া, কেরানীগঞ্জ, ঢাকা', 'উত্তর বাড্ডা, ঢাকা', 'চাষাঢ়া, নারায়ণগঞ্জ', 'নতুন বাজার, মানিকগঞ্জ']
+/** One student without a photo and one without consent here and there, as in a real office. */
+const hasPhoto = (i: number) => i % 12 !== 11
 const BLOOD: Student['bloodGroup'][] = ['A+', 'B+', 'O+', 'AB+', '', 'O-']
 const pad = (n: number, size: number) => String(n).padStart(size, '0')
 
@@ -38,30 +51,30 @@ const numberer = () => {
 
 export const DEMO_STUDENTS: WithId<Student>[] = NAMES.map(([nameBn, nameEn], i) => ({
   id: `26${pad(i + 1, 4)}`, nameBn, nameEn, birthDate: `${2012 + (i % 6)}-${pad((i % 12) + 1, 2)}-${pad(((i * 7) % 27) + 1, 2)}`, bloodGroup: BLOOD[i % 6]!,
-  fatherName: FATHERS[i % 5]!, motherName: '', guardianName: '', phone: `017000000${i + 10}`, address: 'নমুনা সড়ক, ঢাকা',
+  fatherName: FATHERS[i % 11]!, motherName: MOTHERS[i % 7]!, guardianName: '', phone: `017000000${i + 10}`, address: PLACES[i % 8]!,
   classId: `c${(i % 5) + 1}`, sessionId: 's1', roll: Math.floor(i / 5) + 1, residential: i % 3 !== 0, admittedOn: '2026-03-28',
-  leftOn: i === 15 ? '2026-11-02' : '', consentOn: i % 5 === 4 ? '' : '2026-03-28', thumb: '',
+  leftOn: i === 15 ? '2026-11-02' : '', consentOn: i % 5 === 4 && i < 16 ? '' : '2026-03-28', thumb: hasPhoto(i) ? sampleThumb(i) : '',
 }))
 
 const all = (amount: number) => Object.fromEntries(['c1', 'c2', 'c3', 'c4', 'c5'].map((c) => [c, amount]))
 const PLANS: WithId<FeePlan>[] = [
-  { id: 'p1', name: 'মাসিক বেতন', sessionId: 's1', kind: 'monthly', month: '2026-09', who: 'all', rates: { c1: 500, c2: 600, c3: 800, c4: 700, c5: 700 }, active: true },
-  { id: 'p2', name: 'আবাসিক ও খাবার', sessionId: 's1', kind: 'monthly', month: '2026-09', who: 'residential', rates: all(2800), active: true },
+  { id: 'p1', name: 'মাসিক বেতন', sessionId: 's1', kind: 'monthly', month: '2026-07', who: 'all', rates: { c1: 500, c2: 600, c3: 800, c4: 700, c5: 700 }, active: true },
+  { id: 'p2', name: 'আবাসিক ও খাবার', sessionId: 's1', kind: 'monthly', month: '2026-07', who: 'residential', rates: all(2800), active: true },
   { id: 'p3', name: 'দ্বিতীয় সাময়িক পরীক্ষার ফি', sessionId: 's1', kind: 'once', month: '2026-11', who: 'all', rates: all(500), active: true },
-  { id: 'p4', name: 'ভর্তি ফি', sessionId: 's1', kind: 'once', month: '2026-09', who: 'new', rates: all(1500), active: true },
+  { id: 'p4', name: 'ভর্তি ফি', sessionId: 's1', kind: 'once', month: '2026-07', who: 'new', rates: all(1500), active: true },
 ]
 
-/** Four months of fees, with receipts like those of a real office: most have paid, some owe one to three months. */
+/** Six months of fees, with receipts like those of a real office: most have paid, some owe one to three months. */
 function sampleFees(store: Pick<Store, 'students' | 'sessions' | 'feePlans' | 'feeAccounts'>, move: Move, today: string): WithId<Payment>[] {
   const receipts: Omit<WithId<Payment>, 'id'>[] = []
   const classes: Record<string, string> = { c1: 'নূরানী', c2: 'নাজেরা', c3: 'হিফজুল কুরআন', c4: 'মিযান', c5: 'নাহবেমীর' }
   const accounts = new Map<string, FeeAccount>()
-  for (const [turn, month] of ['2026-09', '2026-10', '2026-11', '2026-12'].map(move).entries()) {
+  for (const [turn, month] of ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'].map(move).entries()) {
     for (const { id, add } of chargesToAdd(store.students, accounts, store.feePlans, store.sessions, month)) accounts.set(id, changeCharges(accounts.get(id) ?? NO_ACCOUNT, { add }))
     store.students.forEach((s, i) => {
       const account = accounts.get(s.id)
       const paidOn = `${month}-${pad(5 + (i % 9), 2)}`
-      if (!account || turn >= 4 - [2, 0, 1, 0, 3, 0, 1][i % 7]! || paidOn > today) return
+      if (!account || turn >= 6 - [2, 0, 1, 0, 3, 0, 1][i % 7]! || paidOn > today) return
       const done = pay(account, unpaid(account).map(([key, c]) => ({ key, amount: left(c) })), {})
       if (!done) return
       accounts.set(s.id, done.account)
@@ -79,25 +92,35 @@ const DONORS: WithId<Donor>[] = [
   { id: 'd3', name: 'ডা. নাজমুল হুদা', phone: '01700000103', address: '', note: '' },
   { id: 'd4', name: 'সেলিনা বেগম', phone: '', address: 'সাভার', note: '' },
   { id: 'd5', name: 'মেসার্স নূর ট্রেডার্স', phone: '01700000105', address: 'চকবাজার, ঢাকা', note: 'চাল ও ডালের দোকান' },
+  { id: 'd6', name: 'হাজী মোফাজ্জল হোসেন', phone: '01700000106', address: 'কেরানীগঞ্জ, ঢাকা', note: '' },
+  { id: 'd7', name: 'প্রকৌশলী তানভীর আহমেদ', phone: '01700000107', address: 'ধানমন্ডি, ঢাকা', note: 'নির্মাণ কাজে সাহায্য করেন' },
+  { id: 'd8', name: 'জাহানারা খাতুন', phone: '01700000108', address: 'সাভার, ঢাকা', note: '' },
+  { id: 'd9', name: 'বায়তুল আমান মসজিদ কমিটি', phone: '01700000109', address: 'মিরপুর, ঢাকা', note: 'জুমার কালেকশন' },
 ]
 
-/** Four months of donations, other income and expenses. */
+/** Six months of donations, other income and expenses. */
 function sampleLedger(store: Pick<Store, 'funds' | 'donors' | 'expenseCategories'>, move: Move, today: string): WithId<Entry>[] {
   const rows: Omit<Entry, 'by' | 'byName' | 'fundName'>[] = []
   const base = { donorId: '', name: '', categoryId: '', category: '', note: '', method: 'cash' as const, reference: '' }
   const give = (on: string, i: number, fundId: string, amount: number, more: Partial<Entry> = {}) => { const d = store.donors[i]; rows.push({ ...base, kind: 'donation', on, fundId, amount, donorId: d?.id ?? '', name: d?.name ?? 'নাম প্রকাশে অনিচ্ছুক', ...more }) }
   const spend = (on: string, i: number, fundId: string, amount: number, name: string, note = '') => { const c = store.expenseCategories[i]!; rows.push({ ...base, kind: 'expense', on, fundId, amount, name, categoryId: c.id, category: c.name, note }) }
-  for (const [fundId, amount] of [['f1', 185000], ['f2', 42000], ['f3', 36000], ['f4', 250000]] as const) rows.push({ ...base, kind: 'income', on: move('2026-09-01'), fundId, amount, categoryId: 'opening' })
-  for (const [i, m] of ['2026-09', '2026-10', '2026-11', '2026-12'].map(move).entries()) {
+  for (const [fundId, amount] of [['f1', 385000], ['f2', 42000], ['f3', 36000], ['f4', 250000]] as const) rows.push({ ...base, kind: 'income', on: move('2026-07-01'), fundId, amount, categoryId: 'opening' })
+  for (const [i, m] of ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'].map(move).entries()) {
     give(`${m}-04`, 0, 'f2', 10000)
     rows.push({ ...base, kind: 'income', on: `${m}-05`, fundId: 'f1', amount: 12000, categoryId: 'rent', name: 'মার্কেটের ভাড়াটিয়া', note: 'দুটি দোকান' })
     give(`${m}-08`, 1, 'f1', 3000 + i * 500, { method: 'bkash', reference: 'BK7Q2M4X' })
-    spend(`${m}-10`, 0, 'f1', 52000 + i * 1000, 'শিক্ষকবৃন্দ', 'মাসিক বেতন')
-    give(`${m}-12`, 5, 'f3', 5000)
+    spend(`${m}-10`, 0, 'f1', 68000 + i * 1000, 'শিক্ষকবৃন্দ', 'মাসিক বেতন')
+    give(`${m}-12`, 99, 'f3', 5000)
+    give(`${m}-14`, 8, 'f1', 7200 + i * 850, { note: 'জুমার কালেকশন' })
+    if (i % 2) give(`${m}-16`, 5, 'f2', 15000)
+    if (i !== 1) give(`${m}-17`, 7, 'f3', 4000, { method: 'nagad', reference: 'NG83K1P' })
     spend(`${m}-15`, 1, 'f3', 11800 + i * 700, 'নূর ট্রেডার্স', 'চাল, ডাল ও তেল')
     spend(`${m}-18`, 2, 'f1', 3400 + i * 150, 'পল্লী বিদ্যুৎ')
     if (i > 0) give(`${m}-20`, 2, 'f4', 25000, { method: 'bank', reference: 'CHQ 104582' })
-    if (i > 1) spend(`${m}-22`, 3, 'f4', 46000, 'আল মদিনা কনস্ট্রাকশন', 'ছাদ ঢালাই')
+    if (i > 1) give(`${m}-21`, 6, 'f4', 30000, { method: 'bank', reference: 'CHQ 220917' })
+    if (i === 2) rows.push({ ...base, kind: 'income', on: `${m}-23`, fundId: 'f1', amount: 8500, categoryId: 'sale', name: 'স্থানীয় ক্রেতা', note: 'পুকুরের মাছ বিক্রি' })
+    spend(`${m}-19`, 4, 'f1', 2150 + i * 90, 'আল হেরা লাইব্রেরি', 'খাতা, চক ও মার্কার')
+    if (i % 2) spend(`${m}-22`, 3, 'f4', 46000, 'আল মদিনা কনস্ট্রাকশন', 'ছাদ ঢালাই')
     spend(`${m}-24`, 1, 'f2', 7500, 'বাজার', 'এতিম শিক্ষার্থীদের খাবার')
   }
   give(move('2026-12-28'), 4, 'f3', 8000)
@@ -128,7 +151,7 @@ function sampleNotices(move: Move, today: string): WithId<Notice>[] {
 const seed = (move: Move, today: string): Store => ({
   settings: [{
     id: 'profile', nameBn: 'নমুনা দারুল উলূম মাদ্রাসা', nameEn: 'Sample Darul Uloom Madrasa',
-    addressBn: 'নমুনা সড়ক, ঢাকা', phone: '01700-000000', email: '', established: '১৯৯৮', registrationNo: '', logo: '', signature: '', feeFundId: 'f1',
+    addressBn: 'নমুনা সড়ক, ঢাকা', phone: '01700-000000', email: '', established: '১৯৯৮', registrationNo: '', logo: SAMPLE_LOGO, signature: SAMPLE_SIGNATURE, feeFundId: 'f1',
   }],
   sessions: [
     { id: 's1', name: '১৪৪৭-৪৮ হিজরি', startsOn: move('2026-03-28'), endsOn: move('2027-02-05'), active: true },
@@ -153,6 +176,7 @@ const seed = (move: Move, today: string): Store => ({
     { id: 'e2', name: 'খাবার ও বাজার', active: true },
     { id: 'e3', name: 'বিদ্যুৎ ও পানি', active: true },
     { id: 'e4', name: 'মেরামত ও নির্মাণ', active: true },
+    { id: 'e5', name: 'কিতাব ও শিক্ষা উপকরণ', active: true },
   ],
   members: [
     { id: DEMO_EMAIL, email: DEMO_EMAIL, name: 'নমুনা অ্যাডমিন', role: 'admin', active: true },
@@ -180,7 +204,7 @@ export function createDemoSource(start = todayInDhaka()): DataSource {
   }
   const audit: WithId<AuditEntry>[] = []
   const listeners = new Map<CollectionName, Set<() => void>>()
-  const photos = new Map<string, string>()
+  const photos = new Map(DEMO_STUDENTS.flatMap((s, i) => (hasPhoto(i) ? [[s.id, samplePhoto(i)] as const] : [])))
   const files: WithId<StudentFile>[] = []
   let next = 1
   const log = (action: AuditEntry['action'], target: string, summary: string) =>

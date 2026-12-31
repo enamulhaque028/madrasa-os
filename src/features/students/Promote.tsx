@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
+import { changedFrom } from '@/domain/fees'
 import { toEnDigits, todayInDhaka } from '@/domain/format'
 import type { ClassRoom, Session, Student, WithId } from '@/domain/schemas'
 import { freeRolls } from '@/domain/students'
@@ -80,7 +81,7 @@ function Form({ students, classes, sessions }: { students: WithId<Student>[]; cl
     setSure(false)
     setProblem(null)
     const today = todayInDhaka()
-    const changes = chosen.map(({ id, updatedAt, deletedAt: _d, ...data }) => ({ id, seen: updatedAt, data: leaving ? { ...data, leftOn: today } : { ...data, classId: toClass, sessionId: toSession, roll: rolls.get(id)! } }))
+    const changes = chosen.map(({ id, updatedAt, deletedAt: _d, ...data }) => ({ id, seen: updatedAt, data: leaving ? { ...data, leftOn: today } : changedFrom(data, { ...data, classId: toClass, sessionId: toSession, roll: rolls.get(id)! }, today.slice(0, 7)) }))
     // Kept while saving, because the list on screen shrinks as students move.
     const where = leaving ? '/students?show=left' : `/students?class=${toClass}`
     const result = await run(changes, STUDENTS_AT_ONCE, (part) => source.updateStudents(part))

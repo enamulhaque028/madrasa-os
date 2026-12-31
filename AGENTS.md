@@ -16,6 +16,7 @@ Spark plan); backups to Google Drive (Phase 6). Repository: `enamulhaque028/madr
 | `docs/ARCHITECTURE.md` | Structure, data model, how to add a module |
 | `docs/DECISIONS.md` | Why things are the way they are |
 | `docs/SETUP.md` | Firebase project and publishing |
+| `tools/video/README.md` | Making the client's demo video and the Bangla PDF guide again |
 
 ## Commands
 
@@ -65,7 +66,7 @@ Task by task: `docs/TASKS.md`. Things to know:
   - Live Firebase project `madrasa-os` (Mumbai, Spark plan) is connected and its rules are published. Google sign-in
     and saving were confirmed there on 2026-12-30. It runs on the developer's account and is for **development and client demos**
     until delivery, when the owner gives the real account (`docs/TASKS.md`, D1). Add invented data there as needed. Publish `firestore.rules` there by hand whenever
-    it changes (last published 2026-12-31, with notices).
+    it changes (last published 2026-12-31, with `earlier`).
   - Online since 2026-12-31: https://enamulhaque028.github.io/madrasa-os/. **Every push to `main` publishes the site.**
 - **Phase 2 (students and ID cards): built** 2026-12-31, waiting for the owner's review: records, photo, documents, Excel, moving a class
   up, ID cards on A4. The database holds 15 invented students, an invented logo and signature, and two sessions.
@@ -76,4 +77,7 @@ Task by task: `docs/TASKS.md`. Things to know:
   Fees count in the fund chosen in Settings, Funds.
 - **Phase 5 (notices, dashboard): built** 2026-12-31, waiting for the owner's review: notices with number, letterhead and three dates;
   dashboard from real records.
-- **Next:** Phase 6, backup and launch. Start only when the owner says so.
+- **Final check of the calculations: done** 2026-12-31 (what was found is in `docs/TASKS.md`). It changed `firestore.rules` (students may
+  carry `earlier`), published the same day.
+- **Bangla guide and demo video: made** 2026-12-31 for the client; the files are in `video-out/`, which git ignores.
+- **Next:** the backup, then the rest of Phase 6. Start only when the owner says so.

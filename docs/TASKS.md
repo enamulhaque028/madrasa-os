@@ -11,7 +11,7 @@ Last updated: 2026-12-31. Scope and reasons are in [PLAN.md](PLAN.md).
 | 3. Fees | ⏳ Built and tested; waiting for the owner's review and real fee rates | 8 of 9 |
 | 4. Donations, income and expenses | ⏳ Built and tested; waiting for the owner's review | 7 of 8 |
 | 5. Notices and dashboard | ⏳ Built and tested; waiting for the owner's review | 3 of 4 |
-| 6. Backup and launch | ⬜ | 0 of 8 |
+| 6. Backup and launch | 🔄 The user guide and demo video came first; the rest waits for the owner's word | 1 of 8 |
 
 ## Before delivery: replace the temporary parts
 
@@ -96,6 +96,17 @@ the finished product. **Agents: when the product is ready to deliver, remind the
 | 5.3 | Dashboard with real figures | ✅ |
 | 5.4 | Tests and documents (done), owner review | ⏳ |
 
+## Final check of the calculations (2026-12-31)
+
+| Found | Now |
+|---|---|
+| A student who started living at the madrasa, changed class or came back in the middle of a session was charged the new fee for all earlier months | Earlier months keep their old fee. The form asks from which month the new fee counts |
+| A monthly discount larger than the fee became smaller when the fee went up | The whole discount is kept |
+| After one failed attempt, new monthly fees were not added until the app was opened again | Tried again after a minute |
+
+`tests/unit/stress.test.ts` keeps checking this: random histories of fees, payments, discounts and cancellations against the
+receipts, and thousands of fund entries and amounts. The demo now holds 48 students and six months of money.
+
 ## Phase 6: Backup and launch
 
 | No. | Task | Status |
@@ -104,7 +115,7 @@ the finished product. **Agents: when the product is ready to deliver, remind the
 | 6.2 | Restore, tested on an empty database | ⬜ |
 | 6.3 | Free-limit usage shown in Settings | ⬜ |
 | 6.4 | Install as an app; open without internet | ⬜ |
-| 6.5 | Bangla user guide | ⬜ |
+| 6.5 | Bangla user guide (PDF) and narrated demo video for the client, made by `tools/guide` and `tools/video` | ✅ |
 | 6.6 | Check on the madrasa's own computer, phone and printer | ⬜ |
 | 6.7 | Security review | ⬜ |
 | 6.8 | Enter real data and hand over | ⬜ |

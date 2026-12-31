@@ -115,7 +115,7 @@ test('deleted staff: no button for yourself, and the email points to the Trash',
 
 test('students can be searched and filtered, and Back keeps the list', async ({ page }) => {
   await go(page, '/students')
-  await expect(page.getByText('১৫ জন শিক্ষার্থী')).toBeVisible()
+  await expect(page.getByText('৪৭ জন শিক্ষার্থী')).toBeVisible()
   const search = page.getByRole('searchbox')
   for (const text of ['২৬০০০৫', 'usman', 'উসমান', '01700-000014']) {
     await search.fill(text)
@@ -143,7 +143,7 @@ test('students can be searched and filtered, and Back keeps the list', async ({ 
   await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(1)
   await page.getByLabel('দেখান').selectOption('residential')
   await page.getByLabel('শ্রেণি').selectOption({ label: 'মিযান' })
-  await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(2)
+  await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(6)
 })
 
 test('a student can be added with a photo, edited, deleted and restored', async ({ page }, info) => {
@@ -159,7 +159,7 @@ test('a student can be added with a photo, edited, deleted and restored', async 
   await page.getByLabel('মোবাইল নম্বর').fill('১২৩')
   await page.getByLabel('শ্রেণি').selectOption({ label: 'নূরানী' })
   // The next free roll is filled in; one already in use is refused.
-  await expect(page.getByLabel('রোল')).toHaveValue('4')
+  await expect(page.getByLabel('রোল')).toHaveValue('11')
   await page.getByLabel('জন্ম তারিখ').fill('2015-05-01')
   await expect(page.getByText('১ মে ২০১৫')).toBeVisible()
   await page.getByRole('button', { name: 'সংরক্ষণ' }).click()
@@ -168,11 +168,11 @@ test('a student can be added with a photo, edited, deleted and restored', async 
   await page.getByLabel('রোল').fill('১')
   await page.getByRole('button', { name: 'সংরক্ষণ' }).click()
   await expect(page.getByText('এই রোল অন্য শিক্ষার্থীর আছে')).toBeVisible()
-  await page.getByLabel('রোল').fill('৪')
+  await page.getByLabel('রোল').fill('১১')
   await page.getByLabel('এই তথ্য রাখতে অভিভাবক সম্মতি দিয়েছেন').check()
   await page.getByRole('button', { name: 'সংরক্ষণ' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('ওমর ফারুক')
-  await expect(main.getByText(/^আইডি ২৬০০১৭|^আইডি ২৭০০০১/)).toBeVisible()
+  await expect(main.getByText(/^আইডি ২৬০০৪৯|^আইডি ২৭০০০১/)).toBeVisible()
   await expect(main.getByRole('link', { name: '০১৭০০-০০০০৯৯' })).toBeVisible()
   await expect(main.getByText('অভিভাবকের সম্মতি নেই')).toHaveCount(0)
   await expect(main.getByRole('img', { name: 'ছবি' })).toHaveJSProperty('naturalWidth', 450)
@@ -187,11 +187,24 @@ test('a student can be added with a photo, edited, deleted and restored', async 
 
   await main.getByRole('button', { name: 'ডিলিট' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'ডিলিট' }).click()
-  await expect(page.getByText('১৫ জন শিক্ষার্থী')).toBeVisible()
+  await expect(page.getByText('৪৭ জন শিক্ষার্থী')).toBeVisible()
   await go(page, '/settings/trash')
   await page.getByRole('button', { name: /ফেরত আনুন: ওমর ফারুক/ }).click()
   await go(page, '/students')
-  await expect(page.getByText('১৬ জন শিক্ষার্থী')).toBeVisible()
+  await expect(page.getByText('৪৮ জন শিক্ষার্থী')).toBeVisible()
+})
+
+test('a student who starts living at the madrasa pays for it from the chosen month', async ({ page }) => {
+  // A day student: this month is counted, the months before are not.
+  await go(page, '/students/260001/edit')
+  await expect(page.getByLabel('নতুন ফি কোন মাস থেকে?')).toHaveCount(0)
+  await page.getByLabel('মাদ্রাসায় থাকে (আবাসিক)').check()
+  await expect(page.getByLabel('নতুন ফি কোন মাস থেকে?')).toHaveValue('2026-12')
+  await page.getByLabel('নতুন ফি কোন মাস থেকে?').selectOption('2026-11')
+  await page.getByRole('button', { name: 'সংরক্ষণ' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('মুহাম্মদ আব্দুল্লাহ')
+  await go(page, '/fees?student=260001')
+  await expect(page.getByRole('main').getByRole('checkbox', { name: /আবাসিক ও খাবার/ })).toHaveCount(2)
 })
 
 test('documents: add a picture and a PDF, refuse other files, delete and restore', async ({ page }) => {
@@ -320,7 +333,7 @@ test('dues print as slips and a list, and go to Excel', async ({ page }, info) =
   expect(await paper(page, info, 'slip-one')).toBe(1)
   await page.getByRole('button', { name: 'তালিকা প্রিন্ট' }).click()
   await expect(page.locator('.print-root')).toContainText('নমুনা দারুল উলূম মাদ্রাসা')
-  expect(await paper(page, info, 'dues-list')).toBe(1)
+  expect(await paper(page, info, 'dues-list')).toBe(2)
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'এক্সেল' }).click()])
   expect(file.suggestedFilename()).toBe('বকেয়া 2026-12-31.xlsx')
   await go(page, '/fees/receipts')
@@ -402,7 +415,7 @@ test('students go to Excel and come from Excel', async ({ page }, info) => {
   // A downloaded list is understood when it comes back: everyone is recognised.
   const list = await saved(() => main.getByRole('button', { name: 'ডাউনলোড' }).click(), 'list')
   await file.setInputFiles(list)
-  await expect(main.getByText('১৫ জন আগে থেকেই আছে')).toBeVisible()
+  await expect(main.getByText('৪৭ জন আগে থেকেই আছে')).toBeVisible()
   await expect(main.getByText('ভুল আছে')).toHaveCount(0)
 
   // The empty sheet, filled in as Excel would: 9 good rows (more than one commit) and one with mistakes.
@@ -419,7 +432,7 @@ test('students go to Excel and come from Excel', async ({ page }, info) => {
   const book = (x: string) => ({ name: 'students.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(fill(x)) })
   await file.setInputFiles(book(rows))
   await expect(main.getByText('সারি ১১ · ভুল নম্বর')).toBeVisible()
-  await expect(main.getByText('নূরানী · রোল ১২')).toBeVisible()
+  await expect(main.getByText('নূরানী · রোল ১৯')).toBeVisible()
   await page.screenshot({ path: `test-results/shots/${info.project.name}-excel-check.png`, fullPage: true })
   await main.getByRole('button', { name: '৯ জনকে যোগ করুন' }).click()
   await expect(page.getByText('৯ জন শিক্ষার্থী যোগ হয়েছে')).toBeVisible()
@@ -427,7 +440,7 @@ test('students go to Excel and come from Excel', async ({ page }, info) => {
   // The corrected file adds only the one that was wrong.
   await file.setInputFiles(book(rows.replace('<v>123</v>', '<v>1700000130</v>')))
   await main.getByRole('button', { name: '১ জনকে যোগ করুন' }).click()
-  await expect(page.getByText('২৫ জন শিক্ষার্থী')).toBeVisible()
+  await expect(page.getByText('৫৭ জন শিক্ষার্থী')).toBeVisible()
 
   await go(page, '/students/excel')
   await file.setInputFiles({ name: 'x.xlsx', mimeType: 'text/plain', buffer: Buffer.from('not excel') })
@@ -456,10 +469,10 @@ test('a class moves to the next session, and the last class finishes', async ({ 
   await expect(roll).toHaveAttribute('placeholder', '১')
   await page.screenshot({ path: `test-results/shots/${info.project.name}-promote.png`, fullPage: true })
   await go1.click()
-  await expect(page.getByRole('dialog').getByText('২ জনের তথ্য বদলাবে')).toBeVisible()
+  await expect(page.getByRole('dialog').getByText('৮ জনের তথ্য বদলাবে')).toBeVisible()
   await page.getByRole('dialog').getByRole('button', { name: 'হ্যাঁ, করুন' }).click()
-  await expect(page.getByText('২ জনকে নতুন শ্রেণিতে তোলা হয়েছে')).toBeVisible()
-  await expect(main.getByText('৫ জন শিক্ষার্থী')).toBeVisible()
+  await expect(page.getByText('৮ জনকে নতুন শ্রেণিতে তোলা হয়েছে')).toBeVisible()
+  await expect(main.getByText('১৮ জন শিক্ষার্থী')).toBeVisible()
 
   // The one who stayed repeats the class in the new session.
   await go(page, '/students/promote?class=c1')
@@ -471,9 +484,9 @@ test('a class moves to the next session, and the last class finishes', async ({ 
 
   await go(page, '/students/promote?class=c5')
   await expect(page.getByLabel('এই শ্রেণিতে')).toHaveValue('leave')
-  await main.getByRole('button', { name: '৩ জনের পড়া শেষ' }).click()
+  await main.getByRole('button', { name: '৯ জনের পড়া শেষ' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'হ্যাঁ, করুন' }).click()
-  await expect(main.getByText('৪ জন শিক্ষার্থী')).toBeVisible()
+  await expect(main.getByText('১০ জন শিক্ষার্থী')).toBeVisible()
 })
 
 test('ID cards print at card size, five students to an A4 page', async ({ page }, info) => {
@@ -488,21 +501,21 @@ test('ID cards print at card size, five students to an A4 page', async ({ page }
   await page.getByRole('button', { name: 'সংরক্ষণ' }).click()
   await expect(page.getByText('সংরক্ষণ হয়েছে')).toBeVisible()
 
-  // Three students move into a class of three: six cards, two pages.
+  // Nine students move into a class of ten: 19 cards, four pages.
   await go(page, '/students/promote?class=c1')
   await main.getByRole('button', { name: /জনকে তুলুন/ }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'হ্যাঁ, করুন' }).click()
-  await expect(main.getByText('৬ জন শিক্ষার্থী')).toBeVisible()
+  await expect(main.getByText('১৯ জন শিক্ষার্থী')).toBeVisible()
   await go(page, '/id-cards?class=c2')
-  await expect(main.getByText('৬ টি কার্ড · A4 ২ পাতা')).toBeVisible()
-  await expect(main.locator('.id-preview img')).toHaveCount(2)
+  await expect(main.getByText('১৯ টি কার্ড · A4 ৪ পাতা')).toBeVisible()
+  await expect(main.locator('.id-preview img')).toHaveCount(3)
   await main.getByRole('button', { name: 'প্রিন্ট বা PDF' }).click()
   await expect(page).toHaveTitle('printed')
   const pdf = (await page.pdf({ path: `test-results/shots/${info.project.name}-cards.pdf`, preferCSSPageSize: true })).toString('latin1')
-  expect(pdf.match(/\/Type\s*\/Page\b/g)).toHaveLength(2)
+  expect(pdf.match(/\/Type\s*\/Page\b/g)).toHaveLength(4)
   await page.emulateMedia({ media: 'print' })
   const boxes = await page.locator('.print-root .id-card').evaluateAll((all) => all.map((e) => { const r = e.getBoundingClientRect(); const mm = 25.4 / 96; return [r.width * mm, r.height * mm, e.scrollHeight - e.clientHeight] }))
-  expect(boxes).toHaveLength(12)
+  expect(boxes).toHaveLength(38)
   for (const [w, h, over] of boxes) { expect(w).toBeCloseTo(85.6, 0); expect(h).toBeCloseTo(54, 0); expect(over).toBeLessThanOrEqual(1) }
   await page.emulateMedia({ media: null })
 
@@ -512,7 +525,7 @@ test('ID cards print at card size, five students to an A4 page', async ({ page }
   await expect(main.getByText('১ টি কার্ড · A4 ১ পাতা')).toBeVisible()
   await expect(main.getByRole('img', { name: 'QR 260004' })).toBeVisible()
   await main.getByRole('button', { name: 'পুরো শ্রেণির কার্ড' }).click()
-  await expect(main.getByText('৩ টি কার্ড')).toBeVisible()
+  await expect(main.getByText('৯ টি কার্ড')).toBeVisible()
   await main.getByRole('checkbox', { name: 'সব' }).uncheck()
   await expect(main.getByRole('button', { name: 'প্রিন্ট বা PDF' })).toBeDisabled()
 })
@@ -655,7 +668,7 @@ test('other income, and lists and reports as print and Excel', async ({ page }, 
   await page.screenshot({ path: `test-results/shots/${info.project.name}-report-year.png`, fullPage: true })
   await page.getByRole('button', { name: 'প্রিন্ট' }).click()
   await expect(page.locator('.print-root')).toContainText('আয়-ব্যয়ের রিপোর্ট')
-  expect(await paper(page, info, 'report')).toBe(1)
+  expect(await paper(page, info, 'report')).toBe(2)
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'এক্সেল' }).click()])
   const sheet = strFromU8(unzipSync(new Uint8Array(readFileSync(await file.path())))['xl/worksheets/sheet1.xml']!)
   const sum = (column: string) => [...sheet.matchAll(new RegExp(`<c r="${column}\\d+" s="0"><v>(\\d+)</v>`, 'g'))].reduce((a, m) => a + Number(m[1]), 0)
@@ -674,7 +687,7 @@ test('a donor can be deleted and restored; a fund with money cannot be deleted',
   await page.getByRole('button', { name: 'ডিলিট: রফিকুল ইসলাম' }).click()
   await dialog.getByRole('button', { name: 'ডিলিট' }).click()
   await expect(page).toHaveURL(/donors$/)
-  await expect(page.getByText('৪ জন দাতা')).toBeVisible()
+  await expect(page.getByText('৮ জন দাতা')).toBeVisible()
   await go(page, '/donations')
   await expect(page.getByRole('main')).toContainText('রফিকুল ইসলাম')
   await go(page, '/settings/trash')
@@ -769,7 +782,7 @@ test('the dashboard agrees with the reports, and follows a new donation', async 
   const main = page.getByRole('main')
   const tile = (name: string) => main.getByText(name, { exact: true }).locator('+ *')
   const month = await tile('এ মাসের আয়').innerText()
-  await expect(tile('মোট শিক্ষার্থী')).toHaveText('১৫')
+  await expect(tile('মোট শিক্ষার্থী')).toHaveText('৪৭')
   await expect(tile('আজকের আয়')).toHaveText('৳৬,০০০')
   await main.getByRole('button', { name: 'টেবিলে দেখুন' }).click()
   await expect(main.getByRole('row')).toHaveCount(7)

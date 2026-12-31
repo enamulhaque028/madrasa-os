@@ -80,6 +80,8 @@ export const studentSchema = z.object({
   consentOn: optionalDate,
   // Tiny photo for lists; the full one is in studentPhotos.
   thumb: z.string().max(9000),
+  // Where they were until a change in the middle of a session, oldest first. An empty class: away. Only fees use it.
+  earlier: z.array(z.object({ before: z.string(), classId: z.string(), residential: z.boolean() })).optional(),
 })
 export type Student = z.infer<typeof studentSchema>
 

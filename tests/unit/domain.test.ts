@@ -122,8 +122,8 @@ describe('students from a spreadsheet', () => {
     expect(Object.fromEntries(r.bad[0]!.problems.map((p) => [p.field, p.error]))).toEqual({ fatherName: 'err.required', phone: 'err.phone', classId: 'xl.noClass', roll: 'err.roll', residential: 'xl.yesNo', birthDate: 'xl.badDate', bloodGroup: 'xl.badBlood' })
   })
   it('gives free rolls and refuses one used twice', () => {
-    const r = check(row('ক'), row('খ', [7]), row('গ', [7]), row('ঘ'))
-    expect(r.good.map((g) => g.data.roll)).toEqual([8, 7, 9])
+    const r = check(row('ক'), row('খ', [17]), row('গ', [17]), row('ঘ'))
+    expect(r.good.map((g) => g.data.roll)).toEqual([18, 17, 19])
     expect(r.bad.map((b) => [b.row, b.problems[0]!.error])).toEqual([[4, 'err.rollTaken']])
   })
   it('never adds the same student twice', () => {

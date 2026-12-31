@@ -195,6 +195,12 @@ describe('students', () => {
     }
     await assertFails(put('office', '260001', { last: 1, photo: { data: 'x'.repeat(200001) } }))
   })
+  it('may keep where a student was before a change', async () => {
+    const earlier = [{ before: '2026-07', classId: 'c1', residential: false }]
+    await assertSucceeds(put('office', '260001', { last: 1, data: { earlier } }))
+    await assertSucceeds(put('office', '260001', { action: 'update' }))
+    for (const wrong of ['x', Array(61).fill(earlier[0])]) await assertFails(put('office', '260001', { data: { earlier: wrong }, action: 'update' }))
+  })
   it('take a photo only together with the student', async () => {
     await assertSucceeds(put('office', '260001', { last: 1 }))
     await assertFails(setDoc(doc(as('office'), 'studentPhotos', '260001'), { data: 'x', auditId: 'none' }))

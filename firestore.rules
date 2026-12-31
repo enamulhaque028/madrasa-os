@@ -338,7 +338,10 @@ service cloud.firestore {
       allow read: if isMember();
       allow create, update: if canStudents()
         && recordFields(['nameBn', 'nameEn', 'birthDate', 'bloodGroup', 'fatherName', 'motherName', 'guardianName', 'phone',
-          'address', 'classId', 'sessionId', 'roll', 'residential', 'admittedOn', 'leftOn', 'consentOn', 'thumb', 'updatedAt', 'auditId'])
+          'address', 'classId', 'sessionId', 'roll', 'residential', 'admittedOn', 'leftOn', 'consentOn', 'thumb', 'updatedAt', 'auditId']
+          .concat('earlier' in request.resource.data ? ['earlier'] : []))
+        // Where they were before a change in the middle of a session: only fees use it.
+        && (!('earlier' in request.resource.data) || (request.resource.data.earlier is list && request.resource.data.earlier.size() <= 60))
         && filled(request.resource.data.nameBn, 80)
         && text(request.resource.data.nameEn, 80)
         && optionalDate(request.resource.data.birthDate)

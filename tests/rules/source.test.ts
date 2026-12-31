@@ -119,7 +119,7 @@ it('moves many students together, or none when one was changed meanwhile', async
   await expect(admin.updateStudents(moved)).rejects.toBeInstanceOf(ChangedError)
   expect((await until(admin, (r) => r.some((s) => s.roll === 40))).every((s) => s.classId === 'c1')).toBe(true)
   const now = await until(admin, (r) => r.some((s) => s.roll === 40))
-  await admin.updateStudents(now.map(({ id, updatedAt, ...data }) => ({ id, seen: updatedAt, data: { ...data, classId: 'c2' } })))
+  await admin.updateStudents(now.map(({ id, updatedAt, ...data }) => ({ id, seen: updatedAt, data: { ...data, classId: 'c2', earlier: [{ before: '2026-07', classId: 'c1', residential: true }] } })))
   expect((await until(admin, (r) => r.every((s) => s.classId === 'c2'))).length).toBe(ids.length)
   await expect(viewer.updateStudents([{ ...moved[0]!, seen: (await until(viewer, (r) => r.length > 0)).find((s) => s.id === moved[0]!.id)!.updatedAt }])).rejects.toMatchObject({ code: 'permission-denied' })
 })

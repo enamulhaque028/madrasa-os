@@ -11,3 +11,4 @@ firestore-debug.log
 firebase-debug.log
 playwright-report/
 .claude/settings.local.json
+/video-out/

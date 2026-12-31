@@ -19,6 +19,10 @@ export const nextMonth = (month: string): string => {
   const [y, m] = month.split('-').map(Number) as [number, number]
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`
 }
+export const monthBefore = (month: string): string => {
+  const [y, m] = month.split('-').map(Number) as [number, number]
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`
+}
 export function monthsBetween(from: string, to: string): string[] {
   const list: string[] = []
   for (let m = from; m <= to; m = nextMonth(m)) list.push(m)
@@ -27,10 +31,33 @@ export function monthsBetween(from: string, to: string): string[] {
 const later = (...m: string[]) => m.reduce((a, b) => (a > b ? a : b))
 const earlier = (...m: string[]) => m.reduce((a, b) => (a < b ? a : b))
 
+type Place = Pick<Student, 'classId' | 'residential'>
+const AWAY: Place = { classId: '', residential: false }
+/** The class and kind of a student in a month, so that a change in July does not touch the fees of March. */
+const placeIn = (s: Student, month: string): Place =>
+  s.earlier?.find((e) => month < e.before) ?? (s.leftOn && month > s.leftOn.slice(0, 7) ? AWAY : s)
+/** Has something changed that decides which fees this student pays, so that the month it counts from must be known? */
+export const feesChange = (before: Student, after: Student) => !after.leftOn
+  && (!!before.leftOn || (before.sessionId === after.sessionId && (before.classId !== after.classId || before.residential !== after.residential)))
+/** The student after a change that counts from the month `from`. What was true before it is kept for the fees. */
+export function changedFrom<S extends Student>(before: Student, after: S, from: string): S {
+  const { earlier: _, ...rest } = after
+  const same = before.sessionId === after.sessionId
+  // A new session has its own fees: only a time away still matters there.
+  if (!same && !before.leftOn) return rest as S
+  if (!feesChange(before, after)) return before.earlier ? { ...after, earlier: before.earlier } : rest as S
+  if (!same) return { ...after, earlier: [{ before: from, ...AWAY }] }
+  const left = before.leftOn && nextMonth(before.leftOn.slice(0, 7))
+  const past = [...(before.earlier ?? []), ...(left ? [{ before: left, classId: before.classId, residential: before.residential }] : [])].filter((e) => e.before < from)
+  const { classId, residential } = placeIn(before, monthBefore(from))
+  return { ...after, earlier: [...past, { before: from, classId, residential }] }
+}
+
 /** What this student pays for one charge of a plan. 0: the plan is not for them. */
 export const rateAt = (p: FeePlan, s: Student, month: string): number => {
-  const mine = p.who === 'all' || (p.who === 'residential' ? s.residential : p.who === 'day' ? !s.residential : s.admittedOn.slice(0, 7) >= p.month)
-  return mine && (p.kind === 'once' || month >= p.month) ? (p.rates[s.classId] ?? 0) : 0
+  const { classId, residential } = placeIn(s, month)
+  const mine = p.who === 'all' || (p.who === 'residential' ? residential : p.who === 'day' ? !residential : s.admittedOn.slice(0, 7) >= p.month)
+  return mine && (p.kind === 'once' || month >= p.month) ? (p.rates[classId] ?? 0) : 0
 }
 /** Amounts come from the newest standing discounts, not from what a screen saw earlier. */
 const discounted = (add: Charges, discounts: FeeAccount['discounts']): Charges =>
@@ -63,11 +90,12 @@ export function chargesToAdd(students: WithId<Student>[], accounts: ReadonlyMap<
 }
 
 type Prices = Record<string, { amount: number; full: number }>
-/** New prices for charges nobody has paid towards. What was taken off them stays off. */
+/** New prices for charges nobody has paid towards. What was taken off them stays off, also when it was more than the old price. */
 function reprice(account: FeeAccount, rate: (planId: string, c: Charge) => number | null): Prices {
   return Object.fromEntries(Object.entries(account.charges).flatMap(([key, c]) => {
     const full = c.paid ? null : rate(planOf(key), c)
-    return full === null || full === c.full ? [] : [[key, { full, amount: Math.max(0, full - (c.full - c.amount)) }]]
+    const off = Math.max(c.full - c.amount, c.amount ? 0 : (account.discounts[planOf(key)]?.off ?? 0))
+    return full === null || full === c.full ? [] : [[key, { full, amount: Math.max(0, full - off) }]]
   }))
 }
 /** After an admin corrects a plan: the unpaid charges it made. A paid charge never changes. */
@@ -78,13 +106,14 @@ export function newPrices(students: WithId<Student>[], accounts: ReadonlyMap<str
     return amounts && Object.keys(amounts).length ? [{ id: s.id, amounts }] : []
   })
 }
-/** A student who changed class, or became residential: this month's unpaid charges follow. Earlier months stay as they were. */
+/** A student who changed class, or became residential: unpaid charges follow from the month the change counts from. */
 export function movedPrices(students: WithId<Student>[], accounts: ReadonlyMap<string, FeeAccount>, plans: WithId<FeePlan>[], month: string): AccountChange[] {
   return students.flatMap((s) => {
     const account = accounts.get(s.id)
+    const from = earlier(month, s.earlier?.at(-1)?.before ?? month)
     const amounts = account && !s.leftOn && reprice(account, (planId, c) => {
       const plan = plans.find((p) => p.id === planId)
-      return plan?.active && plan.sessionId === s.sessionId && c.month >= month ? rateAt(plan, s, c.month) : null
+      return plan?.active && plan.sessionId === s.sessionId && c.month >= from ? rateAt(plan, s, c.month) : null
     })
     return amounts && Object.keys(amounts).length ? [{ id: s.id, amounts }] : []
   })

@@ -14,11 +14,13 @@ export type FieldSpec = { name: string; label: Key; type?: 'text' | 'tel' | 'ema
 type Values = Record<string, unknown>
 
 /** Draws a form from field specs and validates it with the record's own schema. */
-export function RecordForm<C extends CollectionName>({ collection, fields, initial, onSave, onCancel, check, derive, children }: {
+export function RecordForm<C extends CollectionName>({ collection, fields, initial, onSave, onCancel, check, derive, after, children }: {
   collection: C; fields: FieldSpec[]; initial: Collections[C]; onSave: (data: Collections[C]) => Promise<void>; onCancel?: () => void
   check?: (data: Collections[C]) => Record<string, Key> | null
   /** Other values to fill in when a field changes. */
   derive?: (field: string, values: Values) => Values
+  /** Shown below the fields, depending on what is typed. */
+  after?: (values: Collections[C]) => ReactNode
   children?: ReactNode
 }) {
   const { t, date } = useUi()
@@ -74,6 +76,7 @@ export function RecordForm<C extends CollectionName>({ collection, fields, initi
           )
         })}
       </div>
+      {after?.(values as Collections[C])}
       {failure && <p role="alert" className="mt-4 rounded-xl bg-bad-tint px-4 py-3 font-semibold text-bad">{t(failure)}</p>}
       <div className="mt-6 flex justify-end gap-2">{onCancel && <button type="button" className="btn-quiet" onClick={onCancel}>{t('ui.cancel')}</button>}<button type="submit" className="btn-main min-w-[120px]" disabled={busy}>{t(busy ? 'ui.saving' : 'ui.save')}</button></div>
     </form>

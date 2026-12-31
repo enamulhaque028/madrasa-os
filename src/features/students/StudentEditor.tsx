@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Camera, UserRound } from 'lucide-react'
+import { changedFrom, feesChange, monthsBetween, nextMonth } from '@/domain/fees'
 import { todayInDhaka } from '@/domain/format'
 import { BLOOD_GROUPS, type ClassRoom, type Session, type Student, type WithId } from '@/domain/schemas'
 import { currentSession, nextRoll, rollTaken } from '@/domain/students'
 import { useRows, useSession } from '@/app/session'
 import { RecordForm, type FieldSpec } from '@/features/settings/RecordForm'
-import { Empty, Loading, PageHeader } from '@/ui/components'
+import { Empty, Field, Loading, PageHeader } from '@/ui/components'
 import { studentPhoto } from '@/ui/image'
 import { useToast } from '@/ui/toast'
 import { useUi } from '@/ui/i18n'
@@ -33,12 +34,23 @@ export function StudentEditor() {
 }
 
 function Form({ start, students, classes, sessions }: { start: WithId<Student> | null; students: WithId<Student>[]; classes: WithId<ClassRoom>[]; sessions: WithId<Session>[] }) {
-  const { t, d } = useUi()
+  const { t, d, months } = useUi()
   const { source } = useSession()
+  const hasFees = !!useRows('feePlans').rows?.length
   const toast = useToast()
   const navigate = useNavigate()
   const [photo, setPhoto] = useState<{ photo: string; thumb: string } | null>(null)
   const today = todayInDhaka()
+  const now = today.slice(0, 7)
+  const [picked, setPicked] = useState(now)
+  /** The months a change may count from: this session's, up to the next one. */
+  const choices = (s: Student) => {
+    const session = sessions.find((x) => x.id === s.sessionId)
+    const [first, last] = [session?.startsOn.slice(0, 7) ?? now, session?.endsOn.slice(0, 7) ?? now]
+    const joined = s.admittedOn.slice(0, 7)
+    return monthsBetween(joined > first ? joined : first, nextMonth(now) < last ? nextMonth(now) : last)
+  }
+  const fromOf = (s: Student) => { const list = choices(s); return list.includes(picked) ? picked : (list.at(-1) ?? now) }
 
   const initial = useMemo<Student>(() => {
     if (start) {
@@ -78,8 +90,11 @@ function Form({ start, students, classes, sessions }: { start: WithId<Student> |
           derive={(field, v) => (field === 'classId' || field === 'sessionId') && v.classId && v.sessionId
             ? { roll: start && start.classId === v.classId && start.sessionId === v.sessionId ? start.roll : nextRoll(students, String(v.classId), String(v.sessionId)) } : {}}
           check={(data) => rollTaken(students, start?.id, data) ? { roll: 'err.rollTaken' } : null}
+          after={(s) => start && hasFees && feesChange(start, s) && choices(s).length > 0 && (
+            <div className="mt-4 rounded-xl bg-gold-tint p-4 text-gold-ink"><Field label={t('stu.feesFrom')} hint={t('stu.feesFromHelp')}>{(p) => <select {...p} name="feesFrom" className="input" value={fromOf(s)} onChange={(e) => setPicked(e.target.value)}>{choices(s).map((m) => <option key={m} value={m}>{months([m])}</option>)}</select>}</Field></div>
+          )}
           onSave={async (data) => {
-            const id = await source.saveStudent(start?.id ?? null, { ...data, thumb: photo ? photo.thumb : data.thumb }, { photo: photo?.photo, seen: start?.updatedAt })
+            const id = await source.saveStudent(start?.id ?? null, { ...(start ? changedFrom(start, data, fromOf(data)) : data), thumb: photo ? photo.thumb : data.thumb }, { photo: photo?.photo, seen: start?.updatedAt })
             toast(t('ui.saved'))
             if (start) back()
             else navigate(`/students/${id}`, { replace: true })

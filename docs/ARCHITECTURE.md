@@ -11,6 +11,7 @@ src/
 firestore.rules
 tests/unit    domain, fees, ledger, notices tests/rules  rules + live data layer
 tests/e2e     browser journeys on the production build
+tools/        the client's demo video and Bangla guide, made from the demo
 ```
 
 ## From sign-in to screen
@@ -58,6 +59,8 @@ text sharp. The QR code holds only the student number. Print other full pages th
 an amount per class. An account holds charges under fixed names (`2026-12_{plan}`, or `{plan}` for a one-time fee), so adding a
 month twice changes nothing. Unpaid = `amount - off - paid`; `full` is the rate before a standing discount.
 
+- A change of class or kind in the middle of a session goes through `changedFrom` in `domain/fees.ts`, which notes the old one in
+  `earlier`, so months before the change keep their old price.
 - `MonthlyFees` (mounted for admins and accountants) adds what is missing up to this month, 20 students per commit. For an admin it
   also corrects this month's unpaid charges of a student who changed class or type. Paid charges never change.
 - `takePayment` writes counter, receipt, account and log entry together. The rules accept a change of `paid` only with a new or newly
@@ -117,7 +120,7 @@ any collection that grows into the hundreds. Pictures are shrunk in the browser 
 | `expenseCategories/{id}` | name, active | admin |
 | `members/{email}` | email, name, role, active | admin, not own entry |
 | `auditLog/{id}` | at, by, action, target, summary | with each change; never edited |
-| `students/{number}` | profile, guardian, class, session, roll, `leftOn`, `consentOn`, `thumb`, `updatedAt` | office, admin |
+| `students/{number}` | profile, guardian, class, session, roll, `earlier` (class and kind before a change in the middle of a session; only fees use it), `leftOn`, `consentOn`, `thumb`, `updatedAt` | office, admin |
 | `studentPhotos/{number}` | data (JPEG, 450 x 600) | with the student |
 | `studentFiles/{id}` | studentId, name, data, `updatedAt` | office, admin; only they can read |
 | `counters/students-{yy}` | last number given | with a new student |

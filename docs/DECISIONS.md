@@ -37,3 +37,5 @@
 | 2026-12-31 | Hijri date is calculated, with a one-day correction on the notice | Bangladesh follows its own moon sighting, which no calculation can know. |
 | 2026-12-31 | The stored signature is not printed on a notice | The signer signs the paper by hand, so a notice cannot be issued in their name by a click. |
 | 2026-12-31 | The dashboard adds up real records and keeps past months on the computer | No stored totals that could disagree with the receipts, and few reads a day. |
+| 2026-12-31 | The form asks from which month a new fee counts; earlier months are never charged again | Someone who moves in during March must not owe boarding for January. The old class is kept on the student (`earlier`). |
+| 2026-12-31 | The demo video is filmed by a script from the in-app demo | Nothing real can appear in it, and it can be filmed again after a change. |

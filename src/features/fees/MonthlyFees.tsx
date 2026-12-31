@@ -51,8 +51,9 @@ export function MonthlyFees() {
         if (added.length) say.current(added.length)
         working.current = false
       } catch (err) {
-        // Not tried again until the app is reopened, so a refusal cannot repeat for ever.
+        // Tried again at the next change, but not at once, so a refusal cannot repeat without end.
         console.warn('Monthly fees were not added', err)
+        setTimeout(() => { working.current = false }, 60_000)
       }
     }, 1500)
     return () => clearTimeout(timer)
