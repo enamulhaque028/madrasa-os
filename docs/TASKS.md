@@ -20,11 +20,19 @@ the finished product. **Agents: when the product is ready to deliver, remind the
 
 | No. | Temporary now | Replace with | Status |
 |---|---|---|---|
-| D1 | Firebase runs on the developer's own Google account | The real Google account, which the owner gives at the end: move ownership, change the first admin and the contact email | ⬜ |
+| D1 | Firebase runs on the developer's own Google account | The madrasa's own Gmail as owner of the same Firebase project (steps below); change the first admin and the contact email | ⬜ |
 | D2 | Sample name, logo, address and signature on ID cards and receipts | The madrasa's real details | ⬜ |
 | D3 | Sample classes, sessions, fee rates, funds and staff | The real set-up | ⬜ |
 | D4 | Our own ID card, receipt and notice designs | Designs matched to the madrasa's current papers, if wanted | ⬜ |
 | D5 | Sample students, donors and payments | Removed before real data is entered | ⬜ |
+
+**D1, how ownership moves** (owner's decision, 2026-12-31): the madrasa's staff are not technical, so they do not create a project.
+
+1. The madrasa gives only its Gmail address, never the password.
+2. The owner opens Firebase → Project settings → Users and permissions and adds that Gmail as **Owner**.
+3. The madrasa's responsible person signs in to that Gmail and accepts the invitation.
+4. Check that the new owner can open the project, that it is still on the free Spark plan and that no billing account is linked.
+5. Change the first admin and the contact email. Then the developer's access is lowered or removed, as the madrasa wishes.
 
 ## Phase 1: Foundation
 
