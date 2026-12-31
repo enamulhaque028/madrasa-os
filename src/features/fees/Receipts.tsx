@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, CircleCheck, FileSpreadsheet, Printer, Scale, Search } from 'lucide-react'
+import { CircleCheck, FileSpreadsheet, Printer, Scale, Search } from 'lucide-react'
 import { useRows, useSession } from '@/app/session'
 import { checkAccounts, type Mismatch } from '@/domain/fees'
-import { searchKey, todayInDhaka } from '@/domain/format'
+import { searchKey } from '@/domain/format'
 import { PAY_METHODS, type Payment, type WithId } from '@/domain/schemas'
+import { DateRange, thisMonth } from '@/ui/DateRange'
 import { Empty, Loading, Modal } from '@/ui/components'
 import { useUi } from '@/ui/i18n'
 import { usePaper } from '@/ui/paper'
@@ -11,19 +12,12 @@ import { ReceiptModal } from './Receipt'
 import { ReceiptList, whatFor } from './ReceiptList'
 import { ListPaper } from './paper'
 
-type Range = { from: string; to: string }
-
-
 export function Receipts() {
   const { t, d, n, taka, date, months } = useUi()
   const { source, can } = useSession()
   const [paper, print] = usePaper()
   const profile = useRows('settings').rows?.[0]
-  const today = todayInDhaka()
-  const month = today.slice(0, 7)
-  const before = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)) - 1, 0)).toISOString().slice(0, 10)
-  const quick = [['fee.today', today, today], ['fee.thisMonth', `${month}-01`, today], ['fee.lastMonth', `${before.slice(0, 7)}-01`, before]] as const
-  const [{ from, to }, setRange] = useState<Range>({ from: `${month}-01`, to: today })
+  const [{ from, to }, setRange] = useState(thisMonth)
   const [state, setState] = useState<{ rows: WithId<Payment>[] | null; failed: boolean }>({ rows: null, failed: false })
   const [text, setText] = useState('')
   const [open, setOpen] = useState<string | null>(null)
@@ -51,8 +45,7 @@ export function Receipts() {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-end gap-3">
-        <div className="flex w-full gap-1 sm:w-auto">{quick.map(([label, a, b]) => <button key={label} type="button" aria-pressed={from === a && to === b} className={`btn flex-1 whitespace-nowrap border px-3.5 ${from === a && to === b ? 'border-brand bg-brand-tint text-brand' : 'border-line bg-card text-soft hover:bg-sunk'}`} onClick={() => setRange({ from: a, to: b })}>{t(label)}</button>)}</div>
-        <div className="flex w-full items-center gap-2 sm:w-auto"><input type="date" className="input min-w-0 flex-1 px-2 sm:w-40 sm:flex-none sm:px-3" aria-label={t('fee.from')} value={from} max={to} onChange={(e) => setRange({ from: e.target.value, to })} /><ArrowRight size={16} className="shrink-0 text-soft" aria-hidden /><input type="date" className="input min-w-0 flex-1 px-2 sm:w-40 sm:flex-none sm:px-3" aria-label={t('fee.to')} value={to} min={from} onChange={(e) => setRange({ from, to: e.target.value })} /></div>
+        <DateRange value={{ from, to }} onChange={setRange} />
         <label className="relative w-full sm:w-auto sm:min-w-[220px] sm:flex-1"><Search size={19} className="absolute left-3.5 top-3 text-soft" aria-hidden /><input type="search" className="input pl-11" placeholder={t('fee.searchReceipt')} aria-label={t('fee.searchReceipt')} value={text} onChange={(e) => setText(e.target.value)} /></label>
       </div>
       {state.failed ? <Empty title={t('err.load')} /> : !rows ? <Loading /> : (

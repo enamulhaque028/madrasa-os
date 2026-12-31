@@ -2,13 +2,14 @@
 import { initializeApp, type FirebaseOptions } from 'firebase/app'
 import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth'
 import {
-  CACHE_SIZE_UNLIMITED, collection, deleteField, doc, getCountFromServer, getDoc, getDocFromServer, getDocs, getDocsFromCache, getDocsFromServer, initializeFirestore,
-  limit as take, onSnapshot, orderBy, persistentLocalCache, persistentMultipleTabManager, query, runTransaction, serverTimestamp, terminate, clearIndexedDbPersistence,
+  CACHE_SIZE_UNLIMITED, collection, deleteField, doc, FieldPath, getAggregateFromServer, getCountFromServer, getDoc, getDocFromServer, getDocs, getDocsFromCache, getDocsFromServer, initializeFirestore,
+  limit as take, onSnapshot, orderBy, persistentLocalCache, persistentMultipleTabManager, query, runTransaction, serverTimestamp, sum, terminate, clearIndexedDbPersistence,
   Timestamp, where, writeBatch, type DocumentData, type Firestore, type QueryDocumentSnapshot, type Transaction,
 } from 'firebase/firestore'
 import { NO_ACCOUNT, changeCharges, discount, endDiscount, pay, unpay } from '@/domain/fees'
 import { todayInDhaka } from '@/domain/format'
-import { SCHEMAS, feeAccountSchema, memberSchema, paymentSchema, studentSchema, type AuditEntry, type CollectionName, type FeeAccount, type Payment, type Student, type StudentFile, type WithId } from '@/domain/schemas'
+import { changeOf, counterOf, latestFirst, moneySummary, numberOf } from '@/domain/ledger'
+import { SCHEMAS, donorSchema, entrySchema, feeAccountSchema, memberSchema, paymentSchema, studentSchema, type AuditEntry, type CollectionName, type Entry, type FeeAccount, type Payment, type Student, type StudentFile, type WithId } from '@/domain/schemas'
 import { ChangedError, type Account, type AuthState, type DataSource, type Unsubscribe } from './source'
 
 const accountOf = (u: User): Account => ({ email: (u.email ?? '').toLowerCase(), name: u.displayName ?? '', photo: u.photoURL })
@@ -76,7 +77,15 @@ function readPayment(snap: Snap): WithId<Payment>[] {
   if (!parsed.success) console.error(`Skipped invalid record payments/${snap.id}`, parsed.error.issues)
   return parsed.success ? [{ ...parsed.data, id: snap.id }] : []
 }
+function readEntry(snap: Snap): WithId<Entry>[] {
+  const parsed = entrySchema.safeParse(snap.data())
+  if (!parsed.success) console.error(`Skipped invalid record ledger/${snap.id}`, parsed.error.issues)
+  return parsed.success ? [{ ...parsed.data, id: snap.id }] : []
+}
 const newestFirst = (rows: WithId<Payment>[]) => rows.sort((a, b) => b.id.localeCompare(a.id))
+
+/** Collections whose records carry the time of their last change, for `watchChanges`. */
+const STAMPED: readonly string[] = ['students', 'studentFiles', 'donors']
 
 const refuseOffline = () => { if (navigator.onLine === false) throw new Error('offline') }
 
@@ -106,14 +115,14 @@ export function createSource(db: Firestore, email: string): DataSource {
     tx.set(accountRef(id), { ...account, updatedAt: serverTimestamp(), auditId })
   /**
    * When someone else saves first, the rules answer "permission denied", which Firebase does not retry.
-   * Trying again reads the newest records; a real refusal is refused again.
+   * Trying again reads the newest records; a real refusal is refused again, or at once if `worthIt` says nothing moved.
    */
-  const again = async <T>(work: () => Promise<T>, attempts: number): Promise<T> => {
+  const again = async <T>(work: () => Promise<T>, attempts: number, worthIt?: () => Promise<boolean>): Promise<T> => {
     for (let attempt = 1; ; attempt++) {
       try {
         return await work()
       } catch (err) {
-        if ((err as { code?: string }).code !== 'permission-denied' || attempt >= attempts) throw err
+        if ((err as { code?: string }).code !== 'permission-denied' || attempt >= attempts || (worthIt && !(await worthIt()))) throw err
         await new Promise((go) => setTimeout(go, Math.random() * 150 * attempt))
       }
     }
@@ -148,7 +157,7 @@ export function createSource(db: Firestore, email: string): DataSource {
   return {
     demo: false,
     watch(name, onData, onError) {
-      if (name === 'students' || name === 'feeAccounts') return watchChanges(db, name, (rows) => onData(rows as never), onError)
+      if (name === 'students' || name === 'feeAccounts' || name === 'donors') return watchChanges(db, name, (rows) => onData(rows as never), onError)
       return onSnapshot(collection(db, name), (snap) => onData(snap.docs.flatMap((d) => readRow(name, d) ?? []) as never), onError)
     },
     async save(name: CollectionName, id, data, summary) {
@@ -159,14 +168,14 @@ export function createSource(db: Firestore, email: string): DataSource {
       refuseOffline()
       const isNew = !id || !(await getDocFromServer(ref)).exists()
       const batch = writeBatch(db)
-      batch.set(ref, { ...clean, auditId: log.id })
+      batch.set(ref, { ...clean, auditId: log.id, ...(STAMPED.includes(name) && { updatedAt: serverTimestamp() }) })
       batch.set(log, entry(isNew ? 'create' : 'update', `${name}/${ref.id}`, summary))
       await batch.commit()
     },
     async setTrashed(name, id, trashed, summary) {
       refuseOffline()
       const log = newLog()
-      const stamp = (name === 'students' || name === 'studentFiles') && { updatedAt: serverTimestamp() }
+      const stamp = STAMPED.includes(name) && { updatedAt: serverTimestamp() }
       const batch = writeBatch(db)
       batch.update(doc(db, name, id), { deletedAt: trashed ? serverTimestamp() : deleteField(), auditId: log.id, ...stamp })
       batch.set(log, entry(trashed ? 'delete' : 'restore', `${name}/${id}`, summary))
@@ -253,6 +262,58 @@ export function createSource(db: Firestore, email: string): DataSource {
     async allFees() {
       const [accounts, payments] = await Promise.all([getDocsFromServer(collection(db, 'feeAccounts')), getDocsFromServer(collection(db, 'payments'))])
       return { accounts: accounts.docs.map((d) => ({ ...feeAccountSchema.parse(d.data()), id: d.id })), payments: payments.docs.map((d) => ({ ...paymentSchema.parse(d.data()), id: d.id })) }
+    },
+    async recordMoney(details, newDonor) {
+      refuseOffline()
+      const counterId = counterOf(details.kind, todayInDhaka().slice(2, 4))
+      const counter = doc(db, 'counters', counterId)
+      const donor = newDonor && donorSchema.parse(newDonor)
+      const donorRef = doc(collection(db, 'donors'))
+      const saved = entrySchema.parse({ ...details, donorId: donor ? donorRef.id : details.donorId, by: email, change: changeOf(details) })
+      let last = 0
+      return again(() => runTransaction(db, async (tx) => {
+        last = ((await tx.get(counter)).get('last') ?? 0) + 1
+        const id = numberOf(counterId, last)
+        const log = newLog()
+        tx.set(counter, { last, receipt: id })
+        tx.set(doc(db, 'ledger', id), { ...saved, at: serverTimestamp(), auditId: log.id })
+        tx.set(log, entry('create', `ledger/${id}`, moneySummary(saved, id)))
+        if (donor) {
+          const donorLog = newLog()
+          tx.set(donorRef, { ...donor, updatedAt: serverTimestamp(), auditId: donorLog.id })
+          tx.set(donorLog, entry('create', `donors/${donorRef.id}`, donor.name))
+        }
+        return { ...saved, id }
+        // Only if someone else took the number meanwhile.
+      }), 10, async () => ((await getDocFromServer(counter)).get('last') ?? 0) >= last)
+    },
+    async cancelMoney(id, reason) {
+      refuseOffline()
+      const ref = doc(db, 'ledger', id)
+      await again(() => runTransaction(db, async (tx) => {
+        const now = entrySchema.parse((await tx.get(ref)).data())
+        if (now.cancelledOn) throw new ChangedError()
+        const log = newLog()
+        tx.update(ref, { cancelledOn: todayInDhaka(), cancelledBy: email, cancelReason: reason, change: deleteField(), auditId: log.id })
+        tx.set(log, entry('cancel', `ledger/${id}`, `${moneySummary(now, id)}: ${reason}`))
+      }), 3)
+    },
+    watchMoney(which, onData, onError) {
+      const all = collection(db, 'ledger')
+      const some = 'donorId' in which ? query(all, where('donorId', '==', which.donorId)) : query(all, where('on', '>=', which.from), where('on', '<=', which.to))
+      return onSnapshot(some, (snap) => onData(snap.docs.flatMap(readEntry).sort(latestFirst)), onError)
+    },
+    async balances(fundIds) {
+      const ledger = collection(db, 'ledger')
+      // One question per fund: asked together, Firestore counts only the records that have every one of the fields.
+      const [fees, ...sums] = await Promise.all([
+        getAggregateFromServer(collection(db, 'feeAccounts'), { total: sum('paid') }),
+        ...fundIds.map((id) => getAggregateFromServer(ledger, { total: sum(new FieldPath('change', id)) })),
+      ])
+      return { fees: fees!.data().total, funds: Object.fromEntries(fundIds.map((id, i) => [id, sums[i]!.data().total])) }
+    },
+    async fundUsed(fundId) {
+      return !(await getDocsFromServer(query(collection(db, 'ledger'), where('fundId', '==', fundId), take(1)))).empty
     },
     async studentPhoto(id) {
       return (await getDoc(doc(db, 'studentPhotos', id))).get('data') ?? ''

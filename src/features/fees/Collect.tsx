@@ -5,7 +5,7 @@ import { useRows, useSession } from '@/app/session'
 import { ChangedError } from '@/data/source'
 import { NO_ACCOUNT, inOrder, left, missingCharges, nextMonth, planOf, shareOut } from '@/domain/fees'
 import { parseTaka, todayInDhaka } from '@/domain/format'
-import { PAY_METHODS, type Charge, type ClassRoom, type FeeAccount, type FeePlan, type Payment, type Session, type Student, type WithId } from '@/domain/schemas'
+import { type Charge, type ClassRoom, type FeeAccount, type FeePlan, type Payment, type Session, type Student, type WithId } from '@/domain/schemas'
 import { findStudents } from '@/domain/students'
 import { Avatar } from '@/features/students/Avatar'
 import { Empty, Field, Loading } from '@/ui/components'
@@ -13,6 +13,7 @@ import { useUi, type Key } from '@/ui/i18n'
 import { saveError } from '@/ui/saveError'
 import { DiscountModal } from './Discount'
 import { useAccounts } from './MonthlyFees'
+import { MethodPicker } from './MethodPicker'
 import { ReceiptModal } from './Receipt'
 
 export function Collect() {
@@ -152,10 +153,7 @@ function Take({ student: s, className, account, plans, sessions, onOther }: { st
         <aside className="card space-y-4 p-4 sm:p-5 lg:sticky lg:top-28">
           <div><p className="text-sm font-semibold text-soft">{t('fee.total')}</p><p aria-live="polite" className="text-4xl font-bold">{taka(total)}</p></div>
           <Field label={t('fee.given')} error={wrong ? t(wrong) : undefined} hint={t('fee.givenHelp')}>{(p) => <input {...p} className="input text-lg font-bold" inputMode="numeric" autoComplete="off" value={typed ?? n(total)} onFocus={(e) => e.target.select()} onChange={(e) => setTyped(e.target.value)} />}</Field>
-          <fieldset><legend className="mb-2 text-sm font-semibold">{t('fee.method')}</legend>
-            <div className="grid grid-cols-2 gap-2">{PAY_METHODS.map((m) => <label key={m} className={`flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border px-3 font-semibold has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand ${method === m ? 'border-brand bg-brand-tint text-brand' : 'border-line text-soft hover:bg-sunk'}`}><input type="radio" name="method" className="sr-only" checked={method === m} onChange={() => setMethod(m)} />{t(`fee.${m}`)}</label>)}</div>
-          </fieldset>
-          {method !== 'cash' && <Field label={t('fee.reference')}>{(p) => <input {...p} className="input" maxLength={60} autoComplete="off" value={reference} onChange={(e) => setReference(e.target.value)} />}</Field>}
+          <MethodPicker method={method} onMethod={setMethod} reference={reference} onReference={setReference} />
           {failure && <p role="alert" className="rounded-xl bg-bad-tint px-4 py-3 font-semibold text-bad">{t(failure)}</p>}
           <button type="submit" className="btn-main min-h-[50px] w-full text-base" disabled={!ready || busy}>{busy ? t('fee.taking') : t('fee.take').replace('{a}', taka(wrong ? 0 : (amount ?? 0)))}</button>
           {!chosen.length && <p className="text-sm text-soft">{t('fee.none')}</p>}

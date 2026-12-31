@@ -9,7 +9,7 @@ Last updated: 2026-12-31. Scope and reasons are in [PLAN.md](PLAN.md).
 | 1. Foundation | ✅ Online, with the live database | 15 of 15 |
 | 2. Students and ID cards | ⏳ Built and tested; waiting for the owner's review | 8 of 9 |
 | 3. Fees | ⏳ Built and tested; waiting for the owner's review and real fee rates | 8 of 9 |
-| 4. Donations, income and expenses | ⬜ | 0 of 8 |
+| 4. Donations, income and expenses | ⏳ Built and tested; waiting for the owner's review | 7 of 8 |
 | 5. Notices and dashboard | ⬜ | 0 of 4 |
 | 6. Backup and launch | ⬜ | 0 of 8 |
 
@@ -78,14 +78,14 @@ the finished product. **Agents: when the product is ready to deliver, remind the
 
 | No. | Task | Status |
 |---|---|---|
-| 4.1 | Donor database, with admin delete and restore | ⬜ |
-| 4.2 | Donations by fund, with receipts | ⬜ |
-| 4.3 | Other income | ⬜ |
-| 4.4 | Expenses by fund and category, with vouchers | ⬜ |
-| 4.5 | Fund balances | ⬜ |
-| 4.6 | Reports by date: print, PDF and Excel | ⬜ |
-| 4.7 | Admin cancels a donation, income or expense with a reason | ⬜ |
-| 4.8 | Tests, documents and owner review | ⬜ |
+| 4.1 | Donor database, with admin delete and restore | ✅ |
+| 4.2 | Donations by fund, with receipts | ✅ |
+| 4.3 | Other income | ✅ |
+| 4.4 | Expenses by fund and category, with vouchers | ✅ |
+| 4.5 | Fund balances, with the fund that fees go to | ✅ |
+| 4.6 | Reports by date: print, PDF and Excel | ✅ |
+| 4.7 | Admin cancels a donation, income or expense with a reason | ✅ |
+| 4.8 | Tests and documents (done), owner review | ⏳ |
 
 ## Phase 5: Notices and dashboard
 

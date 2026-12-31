@@ -9,6 +9,8 @@ import { ConnectionError, Gate, NotMember, SignIn } from '@/features/auth/SignIn
 import { Dashboard } from '@/features/dashboard/Dashboard'
 import { Fees } from '@/features/fees/Fees'
 import { MonthlyFees } from '@/features/fees/MonthlyFees'
+import { Donations, Expenses } from '@/features/money/Money'
+import { Reports } from '@/features/money/Reports'
 import { Settings } from '@/features/settings/Settings'
 import { ComingSoon } from '@/features/soon/ComingSoon'
 import { StudentEditor } from '@/features/students/StudentEditor'
@@ -83,6 +85,9 @@ function Screens({ member }: Pick<Ready, 'member'>) {
           <Route path="students/:id/edit" element={<StudentEditor />} />
           <Route path="settings/:tab?" element={<Settings />} />
           <Route path="fees/*" element={<Fees />} />
+          <Route path="donations/*" element={<Donations />} />
+          <Route path="expenses" element={<Expenses />} />
+          <Route path="reports" element={<Reports />} />
           {ALL_ITEMS.filter((i) => i.phase).map((i) => <Route key={i.path} path={i.path} element={<ComingSoon item={i} />} />)}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

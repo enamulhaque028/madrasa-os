@@ -33,7 +33,7 @@ it('creates, edits and logs a record', async () => {
   expect(log[0]!.at).toBeInstanceOf(Date)
 })
 it('saves the madrasa details and a staff member under fixed ids', async () => {
-  await admin.save('settings', 'profile', { nameBn: 'ম', nameEn: '', addressBn: '', phone: '', email: '', established: '', registrationNo: '', logo: 'data:image/jpeg;base64,x', signature: '' }, 'ম')
+  await admin.save('settings', 'profile', { nameBn: 'ম', nameEn: '', addressBn: '', phone: '', email: '', established: '', registrationNo: '', logo: 'data:image/jpeg;base64,x', signature: '', feeFundId: '' }, 'ম')
   await admin.save('members', 'new@example.com', { email: 'new@example.com', name: 'N', role: 'office', active: true }, 'N')
   expect((await admin.recentAudit(10)).map((l) => l.target).sort()).toEqual(['members/new@example.com', 'settings/profile'])
 })

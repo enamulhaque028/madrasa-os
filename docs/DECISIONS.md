@@ -27,5 +27,9 @@
 | 2026-12-31 | Receipt numbers go up by exactly one, checked by the database | A missing number would look like a removed receipt. |
 | 2026-12-31 | Only admins give discounts | It lowers what is owed, like cancelling. |
 | 2026-12-31 | Deleting a fee also clears its unpaid dues; turning it off keeps them | Delete is for a fee added by mistake. Money already paid and its receipt always stay. |
+| 2026-12-31 | Fund balances are added up by the database when asked, never stored | They cannot disagree with the receipts, and one question costs about one read for each 1,000 entries. |
+| 2026-12-31 | All fees belong to one fund, chosen in Settings | One choice for the admin, instead of one on every payment. |
+| 2026-12-31 | An expense above the fund's balance gives a warning, not a refusal | Bills are often written down before the income that paid them. |
+| 2026-12-31 | Opening balances are not counted as income in reports | They would make the first year's surplus look far too large. |
 | 2026-12-31 | A receipt prints two copies on one A4 page | One for the guardian, one for the office, on an ordinary printer. |
 | 2026-12-31 | QR code holds only the student number, made with `uqr` | A lost card's code gives nothing away. Small, MIT, no dependencies. |

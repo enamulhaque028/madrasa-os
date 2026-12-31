@@ -5,7 +5,8 @@ import type { CollectionName } from '@/domain/schemas'
 import { useRows, useSession } from '@/app/session'
 import { PageHeader, Tag } from '@/ui/components'
 import { useUi, type Key } from '@/ui/i18n'
-import { fundBalances, months, receipts, totals } from '@/features/preview/sample'
+import { useBalances } from '@/features/money/useMoney'
+import { months, receipts, totals } from '@/features/preview/sample'
 import { IncomeChart } from './IncomeChart'
 
 export function Dashboard() {
@@ -27,7 +28,7 @@ function Tile({ label, value, note }: { label: string; value: string; note: stri
 
 function Overview() {
   const { t, n, d, taka, lang } = useUi()
-  const funds = useRows('funds').rows ?? []
+  const balances = useBalances().rows ?? []
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
@@ -41,15 +42,12 @@ function Overview() {
         <section className="card p-5">
           <h2 className="mb-2 text-lg font-bold">{t('dash.funds')}</h2>
           <ul className="divide-y divide-line">
-            {fundBalances.map((b) => {
-              const fund = funds.find((f) => f.id === b.id)
-              return fund && (
-                <li key={b.id} className="flex items-center justify-between gap-3 py-3">
-                  <span className="min-w-0"><span className="block font-medium">{fund.name}</span>{fund.restricted && <Tag tone="gold">{t('f.restricted.tag')}</Tag>}</span>
-                  <span className="text-lg font-bold">{taka(b.amount)}</span>
-                </li>
-              )
-            })}
+            {balances.map(({ fund, amount }) => (
+              <li key={fund.id} className="flex items-center justify-between gap-3 py-3">
+                <span className="min-w-0"><span className="block font-medium">{fund.name}</span>{fund.restricted && <Tag tone="gold">{t('f.restricted.tag')}</Tag>}</span>
+                <span className="text-lg font-bold">{taka(amount)}</span>
+              </li>
+            ))}
           </ul>
         </section>
       </div>

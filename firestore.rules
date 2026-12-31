@@ -85,7 +85,8 @@ service cloud.firestore {
       allow read: if isMember();
       allow create, update: if isAdmin() && id == 'profile'
         && request.resource.data.keys().hasAll(['nameBn', 'nameEn', 'addressBn', 'phone', 'email', 'established', 'registrationNo', 'auditId'])
-        && request.resource.data.keys().hasOnly(['nameBn', 'nameEn', 'addressBn', 'phone', 'email', 'established', 'registrationNo', 'logo', 'signature', 'auditId'])
+        && request.resource.data.keys().hasOnly(['nameBn', 'nameEn', 'addressBn', 'phone', 'email', 'established', 'registrationNo', 'logo', 'signature', 'feeFundId', 'auditId'])
+        && text(request.resource.data.get('feeFundId', ''), 60)
         && text(request.resource.data.get('logo', ''), 60000)
         && text(request.resource.data.get('signature', ''), 40000)
         && filled(request.resource.data.nameBn, 120)
@@ -142,7 +143,7 @@ service cloud.firestore {
 
     // The last number given out in a year, as in counters/students-26 and counters/fees-26. It only goes up.
     match /counters/{id} {
-      allow get: if (canStudents() && id.matches('^students-[0-9]{2}$')) || (canMoney() && id.matches('^fees-[0-9]{2}$'));
+      allow get: if (canStudents() && id.matches('^students-[0-9]{2}$')) || (canMoney() && id.matches('^(fees|D|I|E)-[0-9]{2}$'));
       allow create, update: if canStudents() && id.matches('^students-[0-9]{2}$')
         && onlyFields(['last'])
         && request.resource.data.last is int
@@ -155,6 +156,13 @@ service cloud.firestore {
         && request.resource.data.receipt.matches('^F-' + id[5:7] + '-[0-9]{5}$')
         && int(request.resource.data.receipt[5:10]) == request.resource.data.last
         && existsAfter(/databases/$(db)/documents/payments/$(request.resource.data.receipt));
+      // The same for donations (D), other income (I) and expenses (E).
+      allow create, update: if canMoney() && id.matches('^[DIE]-[0-9]{2}$')
+        && onlyFields(['last', 'receipt'])
+        && request.resource.data.last == (resource == null ? 0 : resource.data.last) + 1
+        && request.resource.data.receipt.matches('^' + id + '-[0-9]{5}$')
+        && int(request.resource.data.receipt[5:10]) == request.resource.data.last
+        && existsAfter(/databases/$(db)/documents/ledger/$(request.resource.data.receipt));
     }
 
     // ---- fees ----
@@ -237,6 +245,56 @@ service cloud.firestore {
     }
     function withAccount() {
       return getAfter(/databases/$(db)/documents/feeAccounts/$(request.resource.data.studentId)).data.auditId == request.resource.data.auditId;
+    }
+
+    // ---- donations, other income and expenses ----
+    match /donors/{id} {
+      allow read: if isMember();
+      allow create, update: if canMoney()
+        && recordFields(['name', 'phone', 'address', 'note', 'updatedAt', 'auditId'])
+        && filled(request.resource.data.name, 80)
+        && (request.resource.data.phone == '' || request.resource.data.phone.matches('^01[3-9][0-9]{8}$'))
+        && text(request.resource.data.address, 240)
+        && text(request.resource.data.note, 200)
+        && request.resource.data.updatedAt == request.time
+        && logged('donors', id);
+    }
+
+    // Never edited or erased: an admin can only mark one cancelled, once, with a reason. A fund's balance is the
+    // sum of `change`, so it must be exactly the amount, below zero for an expense, and goes when cancelled.
+    match /ledger/{id} {
+      allow read: if isMember();
+      allow create: if canMoney()
+        && onlyFields(['kind', 'fundId', 'fundName', 'donorId', 'name', 'categoryId', 'category', 'note', 'amount', 'method', 'reference', 'on', 'by', 'byName', 'at', 'change', 'auditId'])
+        && request.resource.data.kind == {'D': 'donation', 'I': 'income', 'E': 'expense'}[id[0:1]]
+        && getAfter(/databases/$(db)/documents/counters/$(id[0:4])).data.receipt == id
+        && inUse('funds', request.resource.data.fundId) && filled(request.resource.data.fundName, 60)
+        && (request.resource.data.kind == 'expense' ? inUse('expenseCategories', request.resource.data.categoryId)
+          : request.resource.data.categoryId in (request.resource.data.kind == 'donation' ? [''] : ['rent', 'land', 'sale', 'grant', 'opening', 'other']))
+        && (request.resource.data.donorId == '' || (request.resource.data.kind == 'donation' && existsAfter(/databases/$(db)/documents/donors/$(request.resource.data.donorId))))
+        && text(request.resource.data.name, 80) && text(request.resource.data.category, 60) && text(request.resource.data.note, 200)
+        && request.resource.data.amount is int && request.resource.data.amount > 0 && request.resource.data.amount <= 100000000
+        && request.resource.data.change.keys().hasOnly([request.resource.data.fundId])
+        && request.resource.data.change[request.resource.data.fundId] == (request.resource.data.kind == 'expense' ? -request.resource.data.amount : request.resource.data.amount)
+        && request.resource.data.method in ['cash', 'bkash', 'nagad', 'bank']
+        && text(request.resource.data.reference, 60)
+        && isoDate(request.resource.data.on)
+        && request.resource.data.by == email() && text(request.resource.data.byName, 80)
+        && request.resource.data.at == request.time
+        && moneyLog('create') && logTarget() == 'ledger/' + id;
+      allow update: if isAdmin()
+        && !('cancelledOn' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cancelledOn', 'cancelledBy', 'cancelReason', 'change', 'auditId'])
+        && !('change' in request.resource.data)
+        && isoDate(request.resource.data.cancelledOn)
+        && request.resource.data.cancelledBy == email()
+        && filled(request.resource.data.cancelReason, 200)
+        && moneyLog('cancel') && logTarget() == 'ledger/' + id;
+    }
+    // A set-up record that is neither turned off nor in the Trash.
+    function inUse(coll, id) {
+      let row = get(/databases/$(db)/documents/$(coll)/$(id)).data;
+      return row.active == true && !('deletedAt' in row);
     }
 
     // The id is the student number: two digits for the year, then four from the counter.

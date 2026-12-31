@@ -10,12 +10,12 @@ import { useToast } from '@/ui/toast'
 import { ReceiptPaper, ReceiptSheet } from './paper'
 
 export function ReceiptModal({ payment, title, onClose }: { payment: WithId<Payment>; title?: string; onClose: () => void }) {
-  const { t, date } = useUi()
+  const { t, d, taka, date } = useUi()
   const { can, source } = useSession()
   const [paper, print] = usePaper()
   const profile = useRows('settings').rows?.[0]
   const [cancelling, setCancelling] = useState(false)
-  if (cancelling) return <CancelReceipt payment={payment} onBack={() => setCancelling(false)} onDone={onClose} />
+  if (cancelling) return <CancelForm title={t('fee.cancelAsk').replace('{no}', d(payment.id))} about={`${payment.name}, ${taka(payment.amount)}`} help={t('fee.cancelHelp')} action={t('fee.cancel')} done={t('fee.cancelDone')} onCancel={(reason) => source.cancelPayment(payment.id, reason)} onBack={() => setCancelling(false)} onDone={onClose} />
   return (
     <Modal title={title ?? t('fee.receiptTitle')} onClose={onClose} wide>
       {payment.cancelledOn && <p className="mb-4 break-words rounded-xl bg-bad-tint px-4 py-3 font-semibold text-bad">{t('fee.cancelled')}, {date(payment.cancelledOn)}: {payment.cancelReason}</p>}
@@ -30,9 +30,9 @@ export function ReceiptModal({ payment, title, onClose }: { payment: WithId<Paym
   )
 }
 
-function CancelReceipt({ payment, onBack, onDone }: { payment: WithId<Payment>; onBack: () => void; onDone: () => void }) {
-  const { t, d, taka } = useUi()
-  const { source } = useSession()
+/** Asks for the reason, then cancels. Shared by fee receipts and all other money records. */
+export function CancelForm({ title, about, help, action, done, onCancel, onBack, onDone }: { title: string; about: string; help: string; action: string; done: string; onCancel: (reason: string) => Promise<void>; onBack: () => void; onDone: () => void }) {
+  const { t } = useUi()
   const toast = useToast()
   const [reason, setReason] = useState('')
   const [missing, setMissing] = useState(false)
@@ -45,8 +45,8 @@ function CancelReceipt({ payment, onBack, onDone }: { payment: WithId<Payment>; 
     setBusy(true)
     setFailure(null)
     try {
-      await source.cancelPayment(payment.id, reason.trim())
-      toast(t('fee.cancelDone'))
+      await onCancel(reason.trim())
+      toast(done)
       onDone()
     } catch (err) {
       setFailure(saveError(err))
@@ -54,13 +54,13 @@ function CancelReceipt({ payment, onBack, onDone }: { payment: WithId<Payment>; 
     }
   }
   return (
-    <Modal title={t('fee.cancelAsk').replace('{no}', d(payment.id))} onClose={onBack}>
+    <Modal title={title} onClose={onBack}>
       <form onSubmit={submit} noValidate>
-        <p className="break-words text-lg font-bold">{payment.name}, {taka(payment.amount)}</p>
-        <p className="mb-4 mt-1 text-soft">{t('fee.cancelHelp')}</p>
+        <p className="break-words text-lg font-bold">{about}</p>
+        <p className="mb-4 mt-1 text-soft">{help}</p>
         <Field label={t('fee.reason')} error={missing && !reason.trim() ? t('err.required') : undefined}>{(p) => <input {...p} className="input" maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />}</Field>
         {failure && <p role="alert" className="mt-4 rounded-xl bg-bad-tint px-4 py-3 font-semibold text-bad">{t(failure)}</p>}
-        <div className="mt-6 flex justify-end gap-2"><button type="button" className="btn-quiet" onClick={onBack}>{t('fee.keep')}</button><button type="submit" className="btn-bad" disabled={busy}><Ban size={18} aria-hidden />{t('fee.cancel')}</button></div>
+        <div className="mt-6 flex justify-end gap-2"><button type="button" className="btn-quiet" onClick={onBack}>{t('fee.keep')}</button><button type="submit" className="btn-bad" disabled={busy}><Ban size={18} aria-hidden />{action}</button></div>
       </form>
     </Modal>
   )

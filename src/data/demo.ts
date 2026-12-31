@@ -1,7 +1,8 @@
 // In-memory data for the demo and for screen development. Every person and amount is invented.
 import { NO_ACCOUNT, changeCharges, chargesToAdd, discount, endDiscount, left, pay, unpaid, unpay } from '@/domain/fees'
 import { todayInDhaka } from '@/domain/format'
-import type { AuditEntry, CollectionName, Collections, FeeAccount, FeePlan, Payment, Student, StudentFile, WithId } from '@/domain/schemas'
+import { changeOf, counterOf, fundTotals, latestFirst, moneySummary, numberOf } from '@/domain/ledger'
+import type { AuditEntry, CollectionName, Collections, Donor, Entry, FeeAccount, FeePlan, Payment, Student, StudentFile, WithId } from '@/domain/schemas'
 import { ChangedError, type DataSource } from './source'
 
 type Store = { [C in CollectionName]: WithId<Collections[C]>[] }
@@ -53,10 +54,47 @@ function sampleFees(store: Pick<Store, 'students' | 'sessions' | 'feePlans' | 'f
   return receipts.sort((a, b) => a.paidOn.localeCompare(b.paidOn)).map((r, i) => ({ ...r, id: `F-26-${pad(i + 1, 5)}` }))
 }
 
+const DONORS: WithId<Donor>[] = [
+  { id: 'd1', name: 'আলহাজ্ব আব্দুস সালাম', phone: '01700000101', address: 'মিরপুর, ঢাকা', note: 'প্রতি মাসে দেন' },
+  { id: 'd2', name: 'রফিকুল ইসলাম', phone: '01700000102', address: 'উত্তরা, ঢাকা', note: '' },
+  { id: 'd3', name: 'ডা. নাজমুল হুদা', phone: '01700000103', address: '', note: '' },
+  { id: 'd4', name: 'সেলিনা বেগম', phone: '', address: 'সাভার', note: '' },
+  { id: 'd5', name: 'মেসার্স নূর ট্রেডার্স', phone: '01700000105', address: 'চকবাজার, ঢাকা', note: 'চাল ও ডালের দোকান' },
+]
+
+/** Four months of donations, other income and expenses. */
+function sampleLedger(store: Pick<Store, 'funds' | 'donors' | 'expenseCategories'>): WithId<Entry>[] {
+  const rows: Omit<Entry, 'by' | 'byName' | 'fundName'>[] = []
+  const base = { donorId: '', name: '', categoryId: '', category: '', note: '', method: 'cash' as const, reference: '' }
+  const give = (on: string, i: number, fundId: string, amount: number, more: Partial<Entry> = {}) => { const d = store.donors[i]; rows.push({ ...base, kind: 'donation', on, fundId, amount, donorId: d?.id ?? '', name: d?.name ?? 'নাম প্রকাশে অনিচ্ছুক', ...more }) }
+  const spend = (on: string, i: number, fundId: string, amount: number, name: string, note = '') => { const c = store.expenseCategories[i]!; rows.push({ ...base, kind: 'expense', on, fundId, amount, name, categoryId: c.id, category: c.name, note }) }
+  for (const [fundId, amount] of [['f1', 185000], ['f2', 42000], ['f3', 36000], ['f4', 250000]] as const) rows.push({ ...base, kind: 'income', on: '2026-09-01', fundId, amount, categoryId: 'opening' })
+  for (const [i, m] of ['2026-09', '2026-10', '2026-11', '2026-12'].entries()) {
+    give(`${m}-04`, 0, 'f2', 10000)
+    rows.push({ ...base, kind: 'income', on: `${m}-05`, fundId: 'f1', amount: 12000, categoryId: 'rent', name: 'মার্কেটের ভাড়াটিয়া', note: 'দুটি দোকান' })
+    give(`${m}-08`, 1, 'f1', 3000 + i * 500, { method: 'bkash', reference: 'BK7Q2M4X' })
+    spend(`${m}-10`, 0, 'f1', 52000 + i * 1000, 'শিক্ষকবৃন্দ', 'মাসিক বেতন')
+    give(`${m}-12`, 5, 'f3', 5000)
+    spend(`${m}-15`, 1, 'f3', 11800 + i * 700, 'নূর ট্রেডার্স', 'চাল, ডাল ও তেল')
+    spend(`${m}-18`, 2, 'f1', 3400 + i * 150, 'পল্লী বিদ্যুৎ')
+    if (i > 0) give(`${m}-20`, 2, 'f4', 25000, { method: 'bank', reference: 'CHQ 104582' })
+    if (i > 1) spend(`${m}-22`, 3, 'f4', 46000, 'আল মদিনা কনস্ট্রাকশন', 'ছাদ ঢালাই')
+    spend(`${m}-24`, 1, 'f2', 7500, 'বাজার', 'এতিম শিক্ষার্থীদের খাবার')
+  }
+  give('2026-12-28', 4, 'f3', 8000)
+  give('2026-12-30', 3, 'f2', 6000)
+  const last = new Map<string, number>()
+  return rows.sort((a, b) => a.on.localeCompare(b.on)).map((r) => {
+    const counter = counterOf(r.kind, '26')
+    last.set(counter, (last.get(counter) ?? 0) + 1)
+    return { ...r, id: numberOf(counter, last.get(counter)!), fundName: store.funds.find((f) => f.id === r.fundId)!.name, change: changeOf(r), by: 'accounts@example.com', byName: 'নমুনা হিসাবরক্ষক' }
+  })
+}
+
 const seed = (): Store => ({
   settings: [{
     id: 'profile', nameBn: 'নমুনা দারুল উলূম মাদ্রাসা', nameEn: 'Sample Darul Uloom Madrasa',
-    addressBn: 'নমুনা সড়ক, ঢাকা', phone: '01700-000000', email: '', established: '১৯৯৮', registrationNo: '', logo: '', signature: '',
+    addressBn: 'নমুনা সড়ক, ঢাকা', phone: '01700-000000', email: '', established: '১৯৯৮', registrationNo: '', logo: '', signature: '', feeFundId: 'f1',
   }],
   sessions: [
     { id: 's1', name: '১৪৪৭-৪৮ হিজরি', startsOn: '2026-03-28', endsOn: '2027-02-05', active: true },
@@ -90,11 +128,14 @@ const seed = (): Store => ({
   students: [...DEMO_STUDENTS],
   feePlans: PLANS,
   feeAccounts: [],
+  donors: [...DONORS],
 })
 
 export function createDemoSource(): DataSource {
   const store = seed()
   const payments = sampleFees(store)
+  const ledger = sampleLedger(store)
+  const moneyListeners = new Set<() => void>()
   const paymentListeners = new Set<() => void>()
   const accountOf = (id: string): FeeAccount => store.feeAccounts.find((a) => a.id === id) ?? NO_ACCOUNT
   const setAccount = (id: string, { charges, discounts, charged, off, paid, due }: FeeAccount) => {
@@ -204,6 +245,42 @@ export function createDemoSource(): DataSource {
     },
     async allFees() {
       return { accounts: store.feeAccounts, payments }
+    },
+    async recordMoney(entry, newDonor) {
+      let { donorId } = entry
+      if (newDonor) {
+        donorId = `demo-${next++}`
+        store.donors.push({ ...newDonor, id: donorId })
+        log('create', `donors/${donorId}`, newDonor.name)
+        tell('donors')
+      }
+      const counter = counterOf(entry.kind, todayInDhaka().slice(2, 4))
+      const row = { ...entry, donorId, by: DEMO_EMAIL, change: changeOf(entry), id: numberOf(counter, ledger.filter((e) => e.id.startsWith(counter)).length + 1) }
+      ledger.push(row)
+      log('create', `ledger/${row.id}`, moneySummary(row, row.id))
+      moneyListeners.forEach((emit) => emit())
+      return row
+    },
+    async cancelMoney(id, reason) {
+      const at = ledger.findIndex((e) => e.id === id)
+      if (!ledger[at] || ledger[at].cancelledOn) throw new ChangedError()
+      const { change: _, ...row } = ledger[at]
+      ledger[at] = { ...row, cancelledOn: todayInDhaka(), cancelledBy: DEMO_EMAIL, cancelReason: reason }
+      log('cancel', `ledger/${id}`, `${moneySummary(row, id)}: ${reason}`)
+      moneyListeners.forEach((emit) => emit())
+    },
+    watchMoney(which, onData) {
+      const emit = () => onData(ledger.filter((e) => ('donorId' in which ? e.donorId === which.donorId : e.on >= which.from && e.on <= which.to)).sort(latestFirst))
+      moneyListeners.add(emit)
+      emit()
+      return () => void moneyListeners.delete(emit)
+    },
+    async balances(fundIds) {
+      const sums = fundTotals(ledger)
+      return { funds: Object.fromEntries(fundIds.map((id) => [id, sums[id] ?? 0])), fees: store.feeAccounts.reduce((sum, a) => sum + a.paid, 0) }
+    },
+    async fundUsed(fundId) {
+      return ledger.some((e) => e.fundId === fundId)
     },
     async studentPhoto(id) {
       return photos.get(id) ?? ''

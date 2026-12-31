@@ -8,7 +8,7 @@ import { useUi, type Key } from '@/ui/i18n'
 // Printed things: fixed colours, the same in the dark theme.
 // The madrasa's details are handed in: loading them here would be too late for the printer.
 
-function Head({ profile, title, small }: { profile?: Profile; title: string; small?: boolean }) {
+export function Head({ profile, title, small }: { profile?: Profile; title: string; small?: boolean }) {
   const { t, phone, lang } = useUi()
   return (
     <header className="flex items-center gap-3 border-b-2 border-[#c9962f] pb-2.5">
@@ -22,7 +22,7 @@ function Head({ profile, title, small }: { profile?: Profile; title: string; sma
   )
 }
 
-const Facts = ({ rows }: { rows: [Key, ReactNode][] }) => {
+export const Facts = ({ rows }: { rows: [Key, ReactNode][] }) => {
   const { t } = useUi()
   return <dl className="grid grid-cols-2 gap-x-6 gap-y-0.5 py-2.5">{rows.map(([k, v]) => <div key={k} className="min-w-0 break-words"><dt className="inline text-[#54685f]">{t(k)}: </dt><dd className="inline font-semibold">{v || '-'}</dd></div>)}</dl>
 }

@@ -1,11 +1,8 @@
 // Invented figures for the dashboard preview, shown only in the demo.
-// Phases 4 and 5 replace these with real records.
+// Phase 5 replaces these with real records.
 export const months = [
   { month: 7, income: 412, expense: 365 }, { month: 8, income: 438, expense: 391 }, { month: 9, income: 401, expense: 418 },
   { month: 10, income: 476, expense: 402 }, { month: 11, income: 455, expense: 429 }, { month: 12, income: 523, expense: 447 },
-]
-export const fundBalances = [
-  { id: 'f1', amount: 184500 }, { id: 'f2', amount: 96200 }, { id: 'f3', amount: 58750 }, { id: 'f4', amount: 312000 },
 ]
 export const receipts = [
   { no: 'R-001248', who: 'আহমাদ হাসান', what: 'মাসিক ফি, ডিসেম্বর', amount: 3500 },

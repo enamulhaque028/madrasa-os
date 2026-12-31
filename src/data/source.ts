@@ -1,5 +1,5 @@
 import type { AccountChange, Discount } from '@/domain/fees'
-import type { AuditEntry, Charges, CollectionName, Collections, FeeAccount, Member, Payment, Student, StudentFile, Trashable, WithId } from '@/domain/schemas'
+import type { AuditEntry, Charges, CollectionName, Collections, Donor, Entry, FeeAccount, Member, NewEntry, Payment, Student, StudentFile, Trashable, WithId } from '@/domain/schemas'
 
 export type Unsubscribe = () => void
 
@@ -53,6 +53,16 @@ export interface DataSource {
   watchPayments(which: { studentId: string } | { from: string; to: string }, onData: (rows: WithId<Payment>[]) => void, onError: (e: Error) => void): Unsubscribe
   /** Every account and receipt, straight from the server, for the balance check. */
   allFees(): Promise<{ accounts: WithId<FeeAccount>[]; payments: WithId<Payment>[] }>
+  /** Number, entry and log entry together. `newDonor` is added to the donor list in the same step. */
+  recordMoney(entry: NewEntry, newDonor?: Donor): Promise<WithId<Entry>>
+  /** Takes the entry out of its fund. It stays, marked cancelled. Admins only. */
+  cancelMoney(id: string, reason: string): Promise<void>
+  /** Donations of one donor, or all entries between two dates, newest first. */
+  watchMoney(which: { donorId: string } | { from: string; to: string }, onData: (rows: WithId<Entry>[]) => void, onError: (e: Error) => void): Unsubscribe
+  /** Income minus expenses of each fund, and all fees received, added up by the server. Needs internet. */
+  balances(fundIds: string[]): Promise<{ funds: Record<string, number>; fees: number }>
+  /** Whether anything was ever recorded in this fund. */
+  fundUsed(fundId: string): Promise<boolean>
   studentPhoto(id: string): Promise<string>
   /** Includes files in the Trash. Office and admin only. */
   studentFiles(studentId: string): Promise<WithId<StudentFile>[]>

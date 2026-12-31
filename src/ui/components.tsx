@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { NavLink, useNavigate } from 'react-router-dom'
 import { ArrowLeft, CheckCircle2, Inbox, Loader2, X, XCircle } from 'lucide-react'
 import { useUi } from './i18n'
 import { ToastContext, type ToastKind } from './toast'
@@ -15,6 +15,13 @@ export function PageHeader({ title, sub, children }: { title: string; sub?: stri
     </header>
   )
 }
+
+/** Links between the parts of one page. The third value: only this exact address counts as open. */
+export const Tabs = ({ label, tabs }: { label: string; tabs: [to: string, text: string, exact?: boolean][] }) => (
+  <nav aria-label={label} className="flex w-full gap-1 rounded-xl bg-sunk p-1 sm:w-auto">
+    {tabs.map(([to, text, exact]) => <NavLink key={to} to={to} end={exact} className={({ isActive }) => `flex min-h-[40px] flex-1 items-center justify-center whitespace-nowrap rounded-lg px-3 font-semibold sm:px-5 ${isActive ? 'bg-card text-brand shadow-sm' : 'text-soft hover:text-ink'}`}>{text}</NavLink>)}
+  </nav>
+)
 
 /** Goes back to where the page was opened from, or to `to` when it was opened directly. */
 export function BackButton({ to }: { to: string }) {

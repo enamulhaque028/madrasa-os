@@ -11,9 +11,9 @@ export const NAV: { group: Key | null; items: NavItem[] }[] = [
   ] },
   { group: 'nav.group.money', items: [
     { path: '/fees', label: 'nav.fees', icon: BadgeDollarSign },
-    { path: '/donations', label: 'nav.donations', short: 'nav.donations.short', icon: HandCoins, phase: 4 },
-    { path: '/expenses', label: 'nav.expenses', icon: ReceiptText, phase: 4 },
-    { path: '/reports', label: 'nav.reports', icon: BarChart3, phase: 4 },
+    { path: '/donations', label: 'nav.donations', short: 'nav.donations.short', icon: HandCoins },
+    { path: '/expenses', label: 'nav.expenses', icon: ReceiptText },
+    { path: '/reports', label: 'nav.reports', icon: BarChart3 },
   ] },
   { group: 'nav.group.system', items: [{ path: '/settings', label: 'nav.settings', icon: Settings }] },
 ]

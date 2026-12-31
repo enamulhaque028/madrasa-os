@@ -19,6 +19,8 @@ export const profileSchema = z.object({
   // Small pictures as data: addresses, printed on ID cards. Missing in profiles saved before 2026-12-31.
   logo: z.string().max(60_000).default(''),
   signature: z.string().max(40_000).default(''),
+  // The fund that fee money belongs to; '' until an admin chooses one.
+  feeFundId: z.string().max(60).default(''),
 })
 
 export const sessionSchema = z
@@ -51,6 +53,10 @@ export const memberSchema = z.object({
 const optionalDate = z.union([z.literal(''), isoDate])
 export const BLOOD_GROUPS = ['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as const
 
+// Bangladeshi mobile number, however it was typed; kept as 01XXXXXXXXX.
+const typedPhone = z.string().transform((v) => toEnDigits(v).replace(/[\s()-]/g, '').replace(/^\+?88(?=01)/, ''))
+const MOBILE = /^01[3-9]\d{8}$/
+
 /** The record id is the student number, such as 260017. */
 export const studentSchema = z.object({
   nameBn: required(80),
@@ -61,8 +67,7 @@ export const studentSchema = z.object({
   motherName: text(80),
   // Only when the guardian is not the father.
   guardianName: text(80),
-  // Bangladeshi mobile number, however it was typed; kept as 01XXXXXXXXX.
-  phone: z.string().transform((v) => toEnDigits(v).replace(/[\s()-]/g, '').replace(/^\+?88(?=01)/, '')).pipe(z.string().regex(/^01[3-9]\d{8}$/, 'err.phone')),
+  phone: typedPhone.pipe(z.string().regex(MOBILE, 'err.phone')),
   address: text(240),
   classId: z.string().min(1, 'err.pick'),
   sessionId: z.string().min(1, 'err.pick'),
@@ -128,6 +133,41 @@ export type FeeAccount = z.infer<typeof feeAccountSchema>
 export type PaymentLine = z.infer<typeof lineSchema>
 export type Payment = z.infer<typeof paymentSchema>
 
+export const donorSchema = z.object({
+  name: required(80),
+  phone: typedPhone.pipe(z.string().refine((v) => v === '' || MOBILE.test(v), 'err.phone')),
+  address: text(240),
+  note: text(200),
+})
+export type Donor = z.infer<typeof donorSchema>
+
+export const ENTRY_KINDS = ['donation', 'income', 'expense'] as const
+/** Other income. `opening` is money a fund already had when the madrasa started using the app. */
+export const INCOME_TYPES = ['rent', 'land', 'sale', 'grant', 'opening', 'other'] as const
+export const MAX_ENTRY = 100_000_000
+/** Money received or spent, always in one fund. The record id is its number, such as D-26-00012. Names are kept as they were that day. */
+export const entrySchema = z.object({
+  kind: z.enum(ENTRY_KINDS),
+  fundId: z.string().min(1, 'err.pick'), fundName: required(60),
+  // Donation: the donor, '' when they asked not to be named. Others: ''.
+  donorId: z.string(),
+  // Who gave it, or who was paid.
+  name: text(80),
+  // Expense: the category and its name. Income: one of INCOME_TYPES. Donation: ''.
+  categoryId: z.string(), category: text(60),
+  note: text(200),
+  amount: z.number().int().min(1).max(MAX_ENTRY),
+  method: z.enum(PAY_METHODS), reference: text(60),
+  on: isoDate,
+  by: z.string(), byName: z.string(),
+  // Its effect on the fund: { fundId: amount }, below zero for an expense. Removed when cancelled.
+  change: z.record(z.string(), z.number().int()).optional(),
+  cancelledOn: z.string().optional(), cancelledBy: z.string().optional(), cancelReason: z.string().optional(),
+})
+export type Entry = z.infer<typeof entrySchema>
+export type EntryKind = Entry['kind']
+export type NewEntry = Omit<Entry, 'by' | 'change' | 'cancelledOn' | 'cancelledBy' | 'cancelReason'>
+
 /** A scan or PDF as a data: address. */
 export type StudentFile = { studentId: string; name: string; data: string }
 
@@ -157,6 +197,7 @@ export type Collections = {
   students: Student
   feePlans: FeePlan
   feeAccounts: FeeAccount
+  donors: Donor
 }
 export type CollectionName = keyof Collections
 /** Records an admin can move to the Trash and restore. Money records are never on this list: they are cancelled. */
@@ -174,4 +215,5 @@ export const SCHEMAS = {
   students: studentSchema,
   feePlans: feePlanSchema,
   feeAccounts: feeAccountSchema,
+  donors: donorSchema,
 } satisfies Record<CollectionName, z.ZodType>

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { RotateCcw, Trash2 } from 'lucide-react'
 import { useRows, useSession } from '@/app/session'
 import type { Trashable } from '@/domain/schemas'
@@ -18,7 +18,18 @@ export function DeleteDialog({ target, onClose, onDone }: { target: Target; onCl
   const [failure, setFailure] = useState<Key | null>(null)
   const { rows: students } = useRows('students')
   const key = target.collection === 'classes' ? 'classId' : target.collection === 'sessions' ? 'sessionId' : null
-  const inUse = !!key && !!students?.some((s) => s[key] === target.id)
+  // A fund that holds or held money must stay, or its balance would vanish from the reports.
+  const profile = useRows('settings').rows
+  const isFund = target.collection === 'funds'
+  const [fundUsed, setFundUsed] = useState<boolean | null>(null)
+  useEffect(() => {
+    if (!isFund) return
+    let live = true
+    source.fundUsed(target.id).then((used) => live && setFundUsed(used), (err) => live && setFailure(saveError(err)))
+    return () => { live = false }
+  }, [source, isFund, target.id])
+  const keepFund = isFund && (fundUsed === true || profile?.[0]?.feeFundId === target.id)
+  const inUse = keepFund || !!key && !!students?.some((s) => s[key] === target.id)
   const confirm = async () => {
     setBusy(true)
     setFailure(null)
@@ -35,11 +46,11 @@ export function DeleteDialog({ target, onClose, onDone }: { target: Target; onCl
   return (
     <Modal title={t('trash.ask')} onClose={onClose}>
       <p className="break-words text-lg font-bold">{target.name}</p>
-      <p className="mt-1 text-soft">{t(inUse ? 'set.inUse' : target.collection === 'members' ? 'trash.askMember' : 'trash.askHelp')}</p>
+      <p className="mt-1 text-soft">{t(keepFund ? 'set.fundInUse' : inUse ? 'set.inUse' : target.collection === 'members' ? 'trash.askMember' : 'trash.askHelp')}</p>
       {failure && <p role="alert" className="mt-4 rounded-xl bg-bad-tint px-4 py-3 font-semibold text-bad">{t(failure)}</p>}
       <div className="mt-6 flex justify-end gap-2">
         <button type="button" className="btn-quiet" onClick={onClose}>{t(inUse ? 'ui.close' : 'ui.cancel')}</button>
-        {!inUse && <button type="button" className="btn-bad" disabled={busy || (!!key && !students)} onClick={confirm}><Trash2 size={18} aria-hidden />{t('ui.delete')}</button>}
+        {!inUse && <button type="button" className="btn-bad" disabled={busy || (!!key && !students) || (isFund && (fundUsed === null || !profile))} onClick={confirm}><Trash2 size={18} aria-hidden />{t('ui.delete')}</button>}
       </div>
     </Modal>
   )
@@ -52,7 +63,7 @@ export function Trash() {
   const [busy, setBusy] = useState<string | null>(null)
   const lists = {
     sessions: useRows('sessions', 'trash'), classes: useRows('classes', 'trash'), funds: useRows('funds', 'trash'),
-    expenseCategories: useRows('expenseCategories', 'trash'), members: useRows('members', 'trash'), students: useRows('students', 'trash'), feePlans: useRows('feePlans', 'trash'),
+    expenseCategories: useRows('expenseCategories', 'trash'), members: useRows('members', 'trash'), students: useRows('students', 'trash'), feePlans: useRows('feePlans', 'trash'), donors: useRows('donors', 'trash'),
   } satisfies Record<Trashable, unknown>
   const all = Object.values(lists)
   if (all.some((l) => l.error)) return <Empty title={t('err.load')} />

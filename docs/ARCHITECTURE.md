@@ -9,7 +9,7 @@ src/
   features/   one folder per screen or module; preview/ holds sample figures
   ui/         theme, shared components, texts
 firestore.rules
-tests/unit    domain, fees          tests/rules  rules + live data layer
+tests/unit    domain, fees, ledger          tests/rules  rules + live data layer
 tests/e2e     browser journeys on the production build
 ```
 
@@ -69,6 +69,18 @@ month twice changes nothing. Unpaid = `amount - off - paid`; `full` is the rate 
 - `checkAccounts` recalculates every account from the receipts (Receipts page, admins).
 - A student moved to the next session early gets no more charges from the old one. Move a class up after its last month.
 
+**Donations, income, expenses.** One collection, `ledger`, holds all three, told apart by `kind`; the arithmetic is in `domain/ledger.ts`.
+`recordMoney` writes counter, entry, log entry and, for a new donor, the donor together. If the number was taken meanwhile it tries again.
+
+- Each entry has `change: { fundId: amount }`, below zero for an expense, checked by the rules and removed on cancelling. A fund's
+  balance is the server's sum of that field, so it is never stored and cannot drift. Ask once per fund: a combined Firestore
+  sum counts only the records that have every one of the fields.
+- Fees are not copied into the ledger. `settings/profile.feeFundId` names the fund they belong to, and `useBalances` adds the sum of
+  `feeAccounts.paid` to it. Changing it moves all fees, also earlier ones.
+- `report` adds up a period. Opening balances count in the fund but not as income.
+- Names of fund, category and donor are copied into the entry, so later edits do not change old receipts. The app does not let a
+  fund with entries be deleted; it can be turned off.
+
 **Printing.** `usePaper` (`ui/paper.tsx`) prints any document alone. Hand it everything it shows: data loaded inside arrives too late.
 `ListPaper` in `features/fees/paper.tsx` prints any list with the madrasa's heading.
 
@@ -80,7 +92,7 @@ any collection that grows into the hundreds. Pictures are shrunk in the browser 
 
 | Path | Fields | Write |
 |---|---|---|
-| `settings/profile` | names, address, phone, email, year, registration, logo, signature | admin |
+| `settings/profile` | names, address, phone, email, year, registration, logo, signature, `feeFundId` | admin |
 | `sessions/{id}` | name, startsOn, endsOn, active | admin |
 | `classes/{id}` | name, department, order, active | admin |
 | `funds/{id}` | name, restricted, active | admin |
@@ -95,6 +107,9 @@ any collection that grows into the hundreds. Pictures are shrunk in the browser 
 | `feeAccounts/{number}` | charges, discounts, charged, off, paid, due, `updatedAt` | accountant, admin; only admins lower a charge |
 | `payments/F-{yy}-{number}` | student, name, class, lines, amount, dueAfter, method, reference, paidOn, by; cancelled fields | accountant, admin; admin cancels |
 | `counters/fees-{yy}` | last number, its receipt | with a receipt |
+| `donors/{id}` | name, phone, address, note, `updatedAt` | accountant, admin |
+| `ledger/{D, I or E}-{yy}-{number}` | kind, fund, donor, name, category, note, amount, method, reference, on, by, `change`; cancelled fields | accountant, admin; admin cancels |
+| `counters/{D, I or E}-{yy}` | last number, its entry | with an entry |
 
 All but `settings`, `auditLog` and money records may also carry `deletedAt`: use `recordFields` in the rules, add the
 name to `Trashable`, and add it to `features/settings/Trash.tsx`.

@@ -2,17 +2,18 @@ import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'r
 import { Navigate, NavLink, useParams } from 'react-router-dom'
 import { Image as ImageIcon, Pencil, Plus, Trash2 } from 'lucide-react'
 import { ROLES } from '@/domain/roles'
-import type { AuditEntry, Collections, Profile, Trashable, WithId } from '@/domain/schemas'
+import type { AuditEntry, Collections, Fund, Profile, Trashable, WithId } from '@/domain/schemas'
 import { useRows, useSession } from '@/app/session'
-import { Empty, Loading, Modal, PageHeader, Tag } from '@/ui/components'
+import { Empty, Field, Loading, Modal, PageHeader, Tag } from '@/ui/components'
 import { pictureData } from '@/ui/image'
+import { saveError } from '@/ui/saveError'
 import { useToast } from '@/ui/toast'
 import { isKey, useUi, type Key } from '@/ui/i18n'
 import { FeePlans } from '@/features/fees/FeePlans'
 import { RecordForm, type FieldSpec } from './RecordForm'
 import { DeleteDialog, Trash } from './Trash'
 
-type ListName = Exclude<Trashable, 'students' | 'feePlans'>
+type ListName = Exclude<Trashable, 'students' | 'feePlans' | 'donors'>
 type Tab = 'profile' | 'feePlans' | ListName | 'trash' | 'audit'
 const TABS: Tab[] = ['profile', 'sessions', 'classes', 'feePlans', 'funds', 'expenseCategories', 'members', 'trash', 'audit']
 const ADMIN_TABS: Tab[] = ['members', 'trash', 'audit']
@@ -43,7 +44,7 @@ export function Settings() {
   )
 }
 
-const EMPTY_PROFILE: Profile = { nameBn: '', nameEn: '', addressBn: '', phone: '', email: '', established: '', registrationNo: '', logo: '', signature: '' }
+const EMPTY_PROFILE: Profile = { nameBn: '', nameEn: '', addressBn: '', phone: '', email: '', established: '', registrationNo: '', logo: '', signature: '', feeFundId: '' }
 function ProfileForm() {
   const { source, can } = useSession()
   const { t } = useUi()
@@ -145,6 +146,7 @@ function ListEditor<C extends ListName>({ name }: { name: C }) {
 
   return (
     <>
+      {name === 'funds' && <FeeFund funds={sorted as unknown as WithId<Fund>[]} />}
       {sorted.length ? (
         <ul className="divide-y divide-line">
           {sorted.map((r) => {
@@ -165,6 +167,30 @@ function ListEditor<C extends ListName>({ name }: { name: C }) {
       {open && <Modal title={`${t(`set.${name}`)}: ${t(open.row ? 'ui.edit' : 'ui.add')}`} onClose={() => setOpen(null)}><RecordForm collection={name} fields={spec.fields(!!open.row)} initial={initial as unknown as Collections[C]} onSave={save} onCancel={() => setOpen(null)} check={check} /></Modal>}
     </>
   )
+}
+
+/** Which fund holds the fees. It counts for every fee, also those already received. */
+function FeeFund({ funds }: { funds: WithId<Fund>[] }) {
+  const { t } = useUi()
+  const { source, can } = useSession()
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  const row = useRows('settings').rows?.[0]
+  if (!row || !funds.length) return null
+  const { id: _id, deletedAt: _d, updatedAt: _u, ...profile } = row
+  const choose = async (feeFundId: string) => {
+    setBusy(true)
+    try {
+      await source.save('settings', 'profile', { ...profile, feeFundId }, `${t('set.feeFund')}: ${funds.find((f) => f.id === feeFundId)?.name ?? '-'}`)
+      toast(t('ui.saved'))
+    } catch (err) {
+      toast(t(saveError(err)), 'bad')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const chosen = funds.some((f) => f.id === profile.feeFundId) ? profile.feeFundId : ''
+  return <div className="border-b border-line p-5"><Field label={t('set.feeFund')} hint={t('set.feeFund.help')}>{(p) => <select {...p} className="input sm:max-w-xs" disabled={busy || !can('settings.write')} value={chosen} onChange={(e) => choose(e.target.value)}>{!chosen && <option value="">{t('err.pick')}</option>}{funds.filter((f) => f.active || f.id === chosen).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select>}</Field></div>
 }
 
 const AUDIT_TONES = { create: 'brand', update: 'gold', delete: 'bad', restore: 'brand', cancel: 'bad' } as const
